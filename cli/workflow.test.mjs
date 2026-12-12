@@ -11,6 +11,21 @@ const exec = promisify(execFile)
 const tap = { screen: 'home.png', label: '選択', action: 'tap', x: 0.45, y: 0.9 }
 const scenario = { version: 1, title: 'テスト', steps: [tap] }
 
+test('CLI language follows the flag, environment and system locale in that order', async () => {
+  const run = (args, env = {}) =>
+    exec(process.execPath, [join(import.meta.dirname, 'thumbsim.mjs'), ...args], {
+      env: { ...process.env, THUMBSIM_LANG: '', LC_ALL: '', LC_MESSAGES: '', LANG: 'ja_JP.UTF-8', ...env },
+    })
+  assert.match((await run(['--help'])).stdout, /録画オプション/)
+  assert.match((await run(['--help'], { LANG: 'fr_FR.UTF-8' })).stdout, /Recording options/)
+  assert.match((await run(['--help'], { THUMBSIM_LANG: 'en' })).stdout, /Recording options/)
+  assert.match((await run(['--lang=ja', '--help'], { THUMBSIM_LANG: 'en' })).stdout, /録画オプション/)
+  await assert.rejects(run(['render', '--lang', 'en', '--demo', '--fps', '0']), /integer from 1 to 60/)
+  await assert.rejects(run(['plan', './img', '--lang', 'ja']), /操作の目的/)
+  for (const args of [['--lang', 'es'], ['--lang'], ['--lang=en', '--lang', 'ja']])
+    await assert.rejects(run(args), /--lang.*ja.*en/)
+})
+
 test('invalid paths, coordinates and incomplete drags are rejected', async () => {
   for (const change of [
     { x: -1 },
@@ -51,6 +66,8 @@ test('evaluate with a synthetic page, mock model and real MP4 round trip', { tim
     const prompt = readFileSync(0,'utf8')
     if (!inputs.length || !prompt || !inputs.every(f=>readFileSync(f).length>0)) process.exit(3)
     if (generating && (!prompt.includes('選択') || inputs.length!==1)) process.exit(4)
+    const expected = process.env.THUMBSIM_LANG === 'ja' ? '日本語' : 'English'
+    if (!prompt.includes(expected)) process.exit(6)
     if (!generating && !inputs.every(f=>f.endsWith('.jpg'))) process.exit(5)
     writeFileSync(args[args.indexOf('-o')+1], generating ? JSON.stringify(${JSON.stringify(scenario)}) : 'mock review')
   `,
@@ -63,7 +80,7 @@ test('evaluate with a synthetic page, mock model and real MP4 round trip', { tim
     window.thumbsim={
       load(s,images,setup) {
         if (!images[s.steps[0].screen].startsWith('data:image/png;base64,')) throw Error('missing image')
-        this.setup=setup
+        this.setup={...setup,lang:new URLSearchParams(location.search).get('lang')}
       },
       duration(){return 400},
       seek(ms){document.body.style.backgroundColor=ms<200?'red':'blue'},
@@ -86,11 +103,20 @@ test('evaluate with a synthetic page, mock model and real MP4 round trip', { tim
     '--side',
     'left',
   ]
-  const options = { cwd: dir, env: { ...process.env, PATH: bin, THUMBSIM_MODEL: 'mock' } }
+  const options = {
+    cwd: dir,
+    env: { ...process.env, PATH: bin, THUMBSIM_MODEL: 'mock', THUMBSIM_LANG: 'ja' },
+  }
   await exec(process.execPath, command, options)
   const read = (file) => readFile(join(dir, 'run', file), 'utf8')
   assert.deepEqual(JSON.parse(await read('scenario.json')), scenario)
   assert.equal(JSON.parse(await read('report.json')).setup.side, 'left')
+  assert.equal(JSON.parse(await read('report.json')).setup.lang, 'ja')
   assert.match(await read('review.md'), /選択 .*範囲外.*-9\.5 mm.*1 \/ 2[^]*mock review/)
   await assert.rejects(exec(process.execPath, command, options), /既存の出力/)
+  await exec(process.execPath, [...command, '--lang', 'en', '--out', 'english'], options)
+  const english = (name) => readFile(join(dir, 'english', name), 'utf8')
+  assert.deepEqual(JSON.parse(await english('scenario.json')), scenario)
+  assert.equal(JSON.parse(await english('report.json')).setup.lang, 'en')
+  assert.match(await english('review.md'), /選択 .*Outside reach.*-9\.5 mm.*1 \/ 2[^]*mock review/)
 })

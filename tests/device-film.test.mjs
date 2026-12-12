@@ -8,6 +8,8 @@ import { promisify } from 'node:util'
 import { setTimeout as pause } from 'node:timers/promises'
 import { startFilm } from '../cli/device-film.mjs'
 
+process.env.THUMBSIM_LANG = 'ja'
+
 const run = promisify(execFile)
 const udid = '11111111-2222-3333-4444-555555555555'
 

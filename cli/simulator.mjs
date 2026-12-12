@@ -5,6 +5,7 @@ import { mkdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { parseArgs, promisify } from 'node:util'
+import { t } from './i18n.mjs'
 import { assets, validate } from './scenario.mjs'
 import { cuaSession, locate, readWindow } from './live-device.mjs'
 export { targetFor } from './live-device.mjs'
@@ -14,7 +15,7 @@ const run = promisify(execFile)
 function tuple(text, n) {
   const parts = text?.split(',')
   if (parts?.length !== n || parts.some((s) => !s.trim() || !Number.isFinite(Number(s))))
-    throw Error('座標の指定が不正です')
+    throw Error(t('座標の指定が不正です', 'Invalid coordinates.'))
   return parts.map(Number)
 }
 
@@ -34,7 +35,7 @@ export function coordinates(viewport, tap, width, height) {
     y < 0 ||
     y > 1
   )
-    throw Error('表示領域またはタップ位置が範囲外です')
+    throw Error(t('表示領域またはタップ位置が範囲外です', 'The viewport or tap position is out of bounds.'))
   return {
     point: { x, y },
     pixel: { x: left + Math.round(x * (w - 1)), y: top + Math.round(y * (h - 1)) },
@@ -79,7 +80,12 @@ export async function simulator(args) {
     ),
   })
   if (positionals.length !== 1 || !v.out)
-    throw Error('simulator <UDID> --out <新規の記録フォルダ> を指定してください')
+    throw Error(
+      t(
+        'simulator <UDID> --out <新規の記録フォルダ> を指定してください',
+        'Specify simulator <UDID> --out <new recording directory>.',
+      ),
+    )
   const wait = Number(v.wait ?? 700)
   const tapping = v.tap !== undefined
   if (
@@ -89,19 +95,32 @@ export async function simulator(args) {
     (tapping && !v.label?.trim()) ||
     (!tapping && (v.label || v.wait || v.viewport))
   )
-    throw Error('操作は --tap x,y --label 操作名 で指定します。--wait は 0〜15000 ミリ秒です')
+    throw Error(
+      t(
+        '操作は --tap x,y --label 操作名 で指定します。--wait は 0〜15000 ミリ秒です',
+        'Use --tap x,y --label <action> to send a tap. Set --wait to 0–15000 ms.',
+      ),
+    )
   const out = resolve(v.out)
   const meta = join(out, 'simulator.json')
   const screenshot = join(out, 'window.png')
   const fresh = !existsSync(meta)
-  if (fresh && tapping) throw Error('最初に --tap なしでウィンドウを確認してください')
+  if (fresh && tapping)
+    throw Error(
+      t('最初に --tap なしでウィンドウを確認してください', 'Inspect the window without --tap first.'),
+    )
   if (fresh) {
     await mkdir(resolve(out, '..'), { recursive: true })
     await mkdir(out, { mode: 0o700 })
   }
   const temp = join(out, '.busy')
   await mkdir(temp, { mode: 0o700 }).catch(() => {
-    throw Error('記録中です。操作結果を確認してください')
+    throw Error(
+      t(
+        '記録中です。操作結果を確認してください',
+        'A recording is in progress. Check the result of the action.',
+      ),
+    )
   })
   const cua = cuaSession()
   try {
@@ -109,7 +128,12 @@ export async function simulator(args) {
     const target = await locate(cua, positionals[0])
     const { pid, window_id } = target
     if (state && Object.entries(target).some(([key, value]) => state.geometry?.[key] !== value))
-      throw Error('対象ウィンドウが変わりました。別の --out で再確認してください')
+      throw Error(
+        t(
+          '対象ウィンドウが変わりました。別の --out で再確認してください',
+          'The target window changed. Inspect it again with a different --out directory.',
+        ),
+      )
     // WindowServer can briefly return the thumbnail shown during a Space
     // transition. AX reports the unscaled window size. Retry reads only.
     const snapshot = async (file, expected) => {
@@ -121,7 +145,12 @@ export async function simulator(args) {
         await rename(probe, file)
         return frame
       }
-      throw Error('画面寸法を確認できません。ウィンドウを元のサイズに戻して画面を確認してください')
+      throw Error(
+        t(
+          '画面寸法を確認できません。ウィンドウを元のサイズに戻して画面を確認してください',
+          'Could not verify the display dimensions. Restore the original window size and check the screen.',
+        ),
+      )
     }
     const before = join(temp, 'before.png')
     const { geometry, capture } = await snapshot(before, state?.geometry)
@@ -134,7 +163,12 @@ export async function simulator(args) {
     }
     const viewport = v.viewport ?? current.viewport
     if (!viewport || (current.viewport && viewport !== current.viewport))
-      throw Error('初回タップ時に表示領域 --viewport 左,上,幅,高さ を指定し、以降は同じ値を使います')
+      throw Error(
+        t(
+          '初回タップ時に表示領域 --viewport 左,上,幅,高さ を指定し、以降は同じ値を使います',
+          'Specify --viewport left,top,width,height on the first tap and reuse the same values.',
+        ),
+      )
     const { point, pixel, crop } = coordinates(viewport, v.tap, geometry.width, geometry.height)
     const index = current.steps.length + 1
     const screen = index + '-before.png',
@@ -157,15 +191,28 @@ export async function simulator(args) {
       observe: { include_screenshot: false, max_elements: 1 },
     }).catch((error) => {
       throw Error(
-        'タップの送信状況が不明です。再実行せず、--tap なしで表示を確認してください。' + error.message,
+        t(
+          'タップの送信状況が不明です。再実行せず、--tap なしで表示を確認してください。',
+          'Tap delivery is uncertain. Do not retry. Inspect the screen without --tap. ',
+        ) + error.message,
       )
     })
     if (result.executed !== 1 || result.failed_step != null || result.steps?.some((s) => s.ok === false))
-      throw Error('タップを確認できません。再実行せず、--tap なしで表示を確認してください')
+      throw Error(
+        t(
+          'タップを確認できません。再実行せず、--tap なしで表示を確認してください',
+          'Could not confirm the tap. Do not retry. Inspect the screen without --tap.',
+        ),
+      )
     await pause(wait)
     const after = join(temp, 'after.png')
     await snapshot(after, geometry).catch((e) => {
-      throw Error('タップ送信済みです。再実行せず画面を確認してください。' + e.message)
+      throw Error(
+        t(
+          'タップ送信済みです。再実行せず画面を確認してください。',
+          'The tap was sent. Check the screen without retrying. ',
+        ) + e.message,
+      )
     })
     await cropScreen(after, join(temp, afterScreen), crop)
     for (const name of [screen, afterScreen]) await rename(join(temp, name), join(out, name))
@@ -183,7 +230,13 @@ export async function simulator(args) {
       if (e.code !== 'ENOENT') throw e
     })
     if (html) await save(join(out, 'replay.html'), embedProject(html, project))
-    console.log(join(out, afterScreen), 'を確認してください。タップ結果の成否は未判定です。')
+    console.log(
+      join(out, afterScreen),
+      t(
+        'を確認してください。タップ結果の成否は未判定です。',
+        '— Check this image to confirm the result of the tap.',
+      ),
+    )
   } finally {
     await cua('end_session').catch(() => {})
     await rm(temp, { recursive: true, force: true })

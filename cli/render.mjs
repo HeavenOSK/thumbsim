@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { pipeline } from 'node:stream/promises'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
+import { language, t } from './i18n.mjs'
 
 async function encode(file, fps, frames) {
   const child = spawn(
@@ -35,7 +36,9 @@ async function encode(file, fps, frames) {
   )
   const done = new Promise((resolve, reject) => {
     child.once('error', reject)
-    child.once('close', (code) => (code === 0 ? resolve() : reject(Error('MP4 の保存に失敗しました'))))
+    child.once('close', (code) =>
+      code === 0 ? resolve() : reject(Error(t('MP4 の保存に失敗しました', 'Could not save the MP4.'))),
+    )
   })
   await Promise.all([done, pipeline(frames, child.stdin)])
 }
@@ -43,7 +46,8 @@ async function encode(file, fps, frames) {
 // Use the same seek and report functions as the browser. Render offline at
 // fixed time steps so GPU throughput never changes the playback speed.
 export async function render({ root, scenario, images, setup, file, fps }) {
-  if (!existsSync(join(root, 'dist', 'index.html'))) throw Error('先に npm run build を実行してください')
+  if (!existsSync(join(root, 'dist', 'index.html')))
+    throw Error(t('先に npm run build を実行してください', 'Run npm run build first.'))
   const server = await preview({
     root,
     configFile: false,
@@ -65,7 +69,7 @@ export async function render({ root, scenario, images, setup, file, fps }) {
         ? route.continue()
         : route.abort()
     })
-    await page.goto(origin + '/?capture=1')
+    await page.goto(origin + '/?capture=1&lang=' + language())
     await page.waitForFunction(() => !!window.thumbsim, null, { timeout: 15_000 })
     const duration = await page.evaluate(
       async ({ scenario, images, setup }) => {
@@ -75,7 +79,8 @@ export async function render({ root, scenario, images, setup, file, fps }) {
       },
       { scenario, images, setup },
     )
-    if (!Number.isFinite(duration) || duration <= 0) throw Error('再生時間が不正です')
+    if (!Number.isFinite(duration) || duration <= 0)
+      throw Error(t('再生時間が不正です', 'Invalid playback duration.'))
 
     const occlusion = []
     async function* frames() {

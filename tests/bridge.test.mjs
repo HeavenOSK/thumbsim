@@ -113,15 +113,19 @@ test(
 
     const calls = () => readFile(join(bin, 'calls'), 'utf8')
     assert.equal(await calls(), '')
+    const en = { 'Accept-Language': 'en' }
+    const ja = { 'Accept-Language': 'ja' }
+    assert.match((await post({ task: '' }, en)).text, /Describe the task/)
+    assert.match((await post({ task: '' }, ja)).text, /操作の目的/)
     const invalidPlans = ['fail-test', 'out-of-bounds', 'unlisted-image']
     for (const task of invalidPlans) {
-      const failed = await post({ ...input, task })
+      const failed = await post({ ...input, task }, ja)
       assert.equal(failed.status, 502)
-      assert.ok(JSON.parse(failed.text).error)
+      assert.match(JSON.parse(failed.text).error, /[ぁ-ん]/)
       assert.doesNotMatch(failed.text, /stub-private-diagnostic/)
     }
 
-    const pair = await Promise.all([post(input), post(input)])
+    const pair = await Promise.all([post(input, en), post(input, en)])
     assert.deepEqual(pair.map((r) => r.status).sort(), [200, 409])
     const plan = JSON.parse(pair.find((r) => r.status === 200).text)
     assert.deepEqual(plan.steps, [
@@ -135,6 +139,8 @@ test(
     assert.equal(runs.length, invalidPlans.length + 1)
     const { prompt, names, data } = runs.at(-1)
     assert.ok(prompt.includes(input.task))
+    assert.match(prompt, /English/)
+    assert.match(runs[0].prompt, /日本語/)
     assert.ok(!prompt.includes('選択 2.png'))
     assert.deepEqual(names, ['01.png', '02.png'])
     assert.deepEqual(data, [black, white])
@@ -146,7 +152,7 @@ test(
     const pending = fetch(origin + '/api/codex/plan', {
       method: 'POST',
       signal: controller.signal,
-      headers: { origin, 'content-type': 'application/json', 'x-thumbsim': '1' },
+      headers: { origin, 'content-type': 'application/json', 'x-thumbsim': '1', ...en },
       body: JSON.stringify({ ...input, task: 'cancel-test' }),
     })
     const waitFor = async (condition) => {
@@ -158,6 +164,9 @@ test(
       assert.fail('cancellation did not finish')
     }
     const file = await waitFor(() => readFile(join(bin, 'started'), 'utf8').catch(() => false))
+    const blocked = await post(input, ja)
+    assert.equal(blocked.status, 409)
+    assert.match(blocked.text, /生成中/)
     controller.abort()
     await assert.rejects(pending, { name: 'AbortError' })
     await waitFor(() =>

@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { listDevices, openDevice } from '../cli/live-device.mjs'
 
+process.env.THUMBSIM_LANG = 'ja'
+
 // Use an isolated PATH. No test may fall through to a real Mac application.
 async function setup(t) {
   const dir = await mkdtemp(join(tmpdir(), 'thumbsim-live-test-'))

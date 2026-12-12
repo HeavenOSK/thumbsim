@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { prepare, record } from '../cli/record.mjs'
 
+process.env.THUMBSIM_LANG = 'ja'
+
 const geometry = { udid: 'fixture', name: 'Tests', pid: 9, window_id: 22, width: 500, height: 900 }
 const step = { label: 'Play', x: 0.5, y: 0.8, waitMs: 1300 }
 const plan = {

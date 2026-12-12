@@ -49,11 +49,11 @@ async function fixture(t) {
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
   t.after(() => new Promise((resolve) => server.close(resolve)))
   const url = 'http://127.0.0.1:' + server.address().port
-  const send = (path, data = {}, origin = url) =>
+  const send = (path, data = {}, origin = url, language = 'en') =>
     fetch(url + '/' + path, {
       method: 'POST',
       body: JSON.stringify(data),
-      headers: { origin, 'x-thumbsim': '1', 'content-type': 'application/json' },
+      headers: { origin, 'Accept-Language': language, 'x-thumbsim': '1', 'content-type': 'application/json' },
     })
   return {
     send,
@@ -102,4 +102,14 @@ test('a tap of uncertain delivery consumes the frame and disconnect discards inc
   assert.equal(taps.length, 1)
   await send('disconnect', { session })
   assert.deepEqual(counts(), [1, 1, 1])
+})
+
+test('live errors honor the requesting page language across calls', async (t) => {
+  const { send } = await fixture(t)
+  const ja = await send('connect', {}, undefined, 'ja-JP,en;q=0.5')
+  assert.equal(ja.headers.get('content-language'), 'ja')
+  assert.match((await ja.json()).error, /端末/)
+  const en = await send('connect', {}, undefined, 'ja;q=0.3,en-US;q=0.9')
+  assert.equal(en.headers.get('content-language'), 'en')
+  assert.match((await en.json()).error, /Select a device/)
 })

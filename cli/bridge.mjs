@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { localized, t } from './i18n.mjs'
 import { CodexError, modelName, planUploads } from './astra.mjs'
 
 const exec = promisify(execFile)
@@ -34,7 +35,13 @@ export function local(req) {
 async function readInput(req) {
   const chunks = []
   let length = 0
-  const tooLarge = new InputError('画像の合計サイズが大きすぎます。枚数や解像度を減らしてください。', 413)
+  const tooLarge = new InputError(
+    t(
+      '画像の合計サイズが大きすぎます。枚数や解像度を減らしてください。',
+      'The images are too large. Try fewer images or a lower resolution.',
+    ),
+    413,
+  )
   if (Number(req.headers['content-length']) > maxBody) throw tooLarge
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     length += chunk.length
@@ -45,21 +52,29 @@ async function readInput(req) {
   try {
     data = JSON.parse(Buffer.concat(chunks).toString('utf8'))
   } catch {
-    throw new InputError('リクエストの形式が正しくありません。')
+    throw new InputError(t('リクエストの形式が正しくありません。', 'Invalid request format.'))
   }
   if (typeof data?.task !== 'string' || !data.task.trim() || data.task.length > 2000)
-    throw new InputError('操作の目的を1〜2000文字で入力してください。')
+    throw new InputError(
+      t('操作の目的を1〜2000文字で入力してください。', 'Describe the task in 1–2000 characters.'),
+    )
   if (!data.images || typeof data.images !== 'object' || Array.isArray(data.images))
-    throw new InputError('スクショを選択してください。')
+    throw new InputError(t('スクショを選択してください。', 'Select screenshots.'))
   const images = Object.entries(data.images)
-  if (!images.length || images.length > 20) throw new InputError('画像は1〜20枚選択してください。')
+  if (!images.length || images.length > 20)
+    throw new InputError(t('画像は1〜20枚選択してください。', 'Select 1–20 images.'))
   return {
     task: data.task.trim(),
     entries: images.map(([name, url]) => {
       if (!name.trim() || name.length > 255 || /[\\/\x00-\x1f]/.test(name) || name === '.' || name === '..')
-        throw new InputError('画像名に無効な文字が含まれています。')
+        throw new InputError(
+          t('画像名に無効な文字が含まれています。', 'The image filename contains invalid characters.'),
+        )
       const prefix = typeof url === 'string' && /^data:image\/(png|jpeg|webp);base64,/i.exec(url)
-      if (!prefix) throw new InputError('PNG、JPEG、WebP の画像を選択してください。')
+      if (!prefix)
+        throw new InputError(
+          t('PNG、JPEG、WebP の画像を選択してください。', 'Choose PNG, JPEG, or WebP images.'),
+        )
       const ext = prefix[1].toLowerCase()
       const base64 = url.slice(prefix[0].length)
       const bytes = Buffer.from(base64, 'base64')
@@ -73,7 +88,7 @@ async function readInput(req) {
             bytes.toString('ascii', 8, 12) === 'WEBP')
         )
       )
-        throw new InputError('画像のデータを確認してください。')
+        throw new InputError(t('画像のデータを確認してください。', 'Check the image data.'))
       return { name, ext, bytes }
     }),
   }
@@ -84,9 +99,14 @@ async function readInput(req) {
 export function installBridge(server) {
   let active
   server.httpServer?.once('close', () => active?.abort())
-  server.middlewares.use('/api/codex', async (req, res) => {
+  server.middlewares.use('/api/codex', localized(handle))
+  async function handle(req, res) {
     const error = (status, message) => response(res, status, { error: message })
-    if (!local(req)) return error(403, 'ローカルの Thumbsim から開いてください。')
+    if (!local(req))
+      return error(
+        403,
+        t('ローカルの Thumbsim から開いてください。', 'Open this from the local Thumbsim app.'),
+      )
     if (req.url === '/status' && req.method === 'GET') {
       const available = await exec('codex', ['--version'], { timeout: 5000 }).then(
         () => true,
@@ -94,13 +114,20 @@ export function installBridge(server) {
       )
       return response(res, 200, { available, model: modelName() })
     }
-    if (req.url !== '/plan') return error(404, '未対応のリクエストです。')
-    if (req.method !== 'POST') return error(405, 'POST が必要です。')
+    if (req.url !== '/plan') return error(404, t('未対応のリクエストです。', 'Unsupported request.'))
+    if (req.method !== 'POST') return error(405, t('POST が必要です。', 'This request requires POST.'))
     if (!req.headers.origin || req.headers['x-thumbsim'] !== '1')
-      return error(403, '操作元を確認できません。')
+      return error(403, t('操作元を確認できません。', 'Could not verify the request origin.'))
     if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json')
-      return error(415, 'JSON を送信してください。')
-    if (active) return error(409, '別のシナリオを生成中です。完了後にもう一度試してください。')
+      return error(415, t('JSON を送信してください。', 'Send JSON.'))
+    if (active)
+      return error(
+        409,
+        t(
+          '別のシナリオを生成中です。完了後にもう一度試してください。',
+          'Another scenario is being generated. Wait for it to finish and try again.',
+        ),
+      )
     const controller = new AbortController()
     active = controller
     res.once('close', () => {
@@ -113,9 +140,16 @@ export function installBridge(server) {
     } catch (e) {
       if (e instanceof InputError) error(e.status, e.message)
       else if (e instanceof CodexError) error(502, e.message)
-      else error(502, 'Codex から操作手順を取得できませんでした。対象画像と操作の説明を確認してください。')
+      else
+        error(
+          502,
+          t(
+            'Codex から操作手順を取得できませんでした。対象画像と操作の説明を確認してください。',
+            'Could not get the steps from Codex. Check the screenshots and task description.',
+          ),
+        )
     } finally {
       active = undefined
     }
-  })
+  }
 }

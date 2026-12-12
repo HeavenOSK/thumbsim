@@ -78,7 +78,7 @@ test('inspect, capture one tap and reject stale geometry without retrying input'
   const log = join(dir, 'events')
   const cmd = (...args) =>
     exec(process.execPath, [resolve('cli/thumbsim.mjs'), 'simulator', 'abc', '--out', out, ...args], {
-      env: { ...process.env, PATH: bin + ':' + process.env.PATH, PNG: png, LOG: log },
+      env: { ...process.env, THUMBSIM_LANG: 'ja', PATH: bin + ':' + process.env.PATH, PNG: png, LOG: log },
     })
   const tap = ['--tap', '0.5,0.8', '--viewport', '10,20,81,161', '--label', '開始', '--wait', '0']
   await assert.rejects(cmd(...tap), /--tap なし/)

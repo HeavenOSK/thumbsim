@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { promisify } from 'node:util'
+import { t } from './i18n.mjs'
 
 const run = promisify(execFile)
 
@@ -27,9 +28,18 @@ function match(devices, windows, device) {
 
 export function targetFor(devices, windows, udid) {
   const device = devices.find((d) => d.udid === udid && d.state === 'Booted')
-  if (!device) throw Error('起動済みの iOS Simulator の UDID を指定してください')
+  if (!device)
+    throw Error(
+      t('起動済みの iOS Simulator の UDID を指定してください', 'Specify the UDID of a booted iOS Simulator.'),
+    )
   const target = match(devices, windows, device)
-  if (!target) throw Error('デバイス名と一致する Simulator ウィンドウを1つだけ開いてください')
+  if (!target)
+    throw Error(
+      t(
+        'デバイス名と一致する Simulator ウィンドウを1つだけ開いてください',
+        'Open a single Simulator window matching the device name.',
+      ),
+    )
   return target
 }
 
@@ -82,7 +92,12 @@ export async function readWindow(cua, target, path, expected) {
     r.window_title !== target.name ||
     (r.app_name && !apps.includes(r.app_name))
   )
-    throw Error('対象のウィンドウが切り替わりました。現在の画面を確認してください')
+    throw Error(
+      t(
+        '対象のウィンドウが切り替わりました。現在の画面を確認してください',
+        'The target window changed. Check the current screen.',
+      ),
+    )
   const { screenshot_width: width, screenshot_height: height } = r
   const frame = r.elements?.find((e) => e.role === 'AXWindow')?.frame
   if (
@@ -125,8 +140,8 @@ export async function openDevice(udid) {
     throw error
   }
   async function exclusive(task) {
-    if (closed) throw Error('Simulator への接続が終了しています')
-    if (active) throw Error('Simulator の操作中です')
+    if (closed) throw Error(t('Simulator への接続が終了しています', 'The Simulator connection is closed.'))
+    if (active) throw Error(t('Simulator の操作中です', 'The Simulator is busy.'))
     active = task()
     try {
       return await active
@@ -140,9 +155,17 @@ export async function openDevice(udid) {
         capture = undefined
         const frame = await readWindow(cua, target, undefined, geometry)
         if (!frame)
-          throw Object.assign(Error('Simulator の画面寸法が変わりました。ウィンドウを確認してください'), {
-            code: 'FRAME_SIZE',
-          })
+          throw Object.assign(
+            Error(
+              t(
+                'Simulator の画面寸法が変わりました。ウィンドウを確認してください',
+                'The Simulator display size changed. Check the window.',
+              ),
+            ),
+            {
+              code: 'FRAME_SIZE',
+            },
+          )
         const bytes = Buffer.from(frame.png ?? '', 'base64')
         const { width, height } = frame.geometry
         if (
@@ -151,14 +174,17 @@ export async function openDevice(udid) {
           bytes.readUInt32BE(16) !== width ||
           bytes.readUInt32BE(20) !== height
         )
-          throw Error('Simulator の画像を確認できません')
+          throw Error(t('Simulator の画像を確認できません', 'Could not verify the Simulator image.'))
         geometry = frame.geometry
         capture = frame.capture
         return { bytes, width, height, at: frame.at, geometry: { ...geometry } }
       }),
     tap: ({ x, y }) =>
       exclusive(async () => {
-        if (!capture) throw Error('タップ前に最新の画面を取得してください')
+        if (!capture)
+          throw Error(
+            t('タップ前に最新の画面を取得してください', 'Get a fresh screen capture before tapping.'),
+          )
         if (
           !Number.isInteger(x) ||
           !Number.isInteger(y) ||
@@ -167,7 +193,7 @@ export async function openDevice(udid) {
           x >= geometry.width ||
           y >= geometry.height
         )
-          throw Error('タップ位置が画面の範囲外です')
+          throw Error(t('タップ位置が画面の範囲外です', 'The tap is outside the display.'))
         const { pid, window_id } = target
         const token = capture
         // The driver consumes a PNG capture atomically. Never re-send a tap on
@@ -188,7 +214,12 @@ export async function openDevice(udid) {
           result.failed_step != null ||
           result.steps?.some((s) => s.ok === false)
         )
-          throw Error('タップ送信を確認できません。再実行せず現在の画面を確認してください')
+          throw Error(
+            t(
+              'タップ送信を確認できません。再実行せず現在の画面を確認してください',
+              'Could not confirm tap delivery. Check the current screen without retrying.',
+            ),
+          )
         return { at }
       }),
     close,
