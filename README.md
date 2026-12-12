@@ -1,20 +1,31 @@
 # Thumbsim
 
-片手でスマホを握ったまま UI を操作できるか試すローカルのプロトタイプです。macOS では3Dのスマホから iOS Simulator をタップでき、画面の動きと親指を一緒に記録・再生できます。スクリーンショットからの評価にも対応します。
+**English** | [日本語](README.ja.md)
 
-## まず試す
+Can you reach the next button without shifting your grip? Can you see what changed while your thumb is still on the screen?
 
-ビルド済みの `dist/Thumbsim.html` を WebGL 2 対応のブラウザで開きます。画像・3Dモデル・コードをすべて含んでいます。ブラウザのファイル読み込みと録画には Chrome を推奨します。
+Thumbsim is a local 3D prototype for testing one-handed mobile interfaces. Start with screenshots, or use the 3D phone on macOS to tap an app in iOS Simulator. Replay the screen and thumb together from the user's point of view, then change the phone, hand, or grip to see where the task gets harder.
 
-1. 音楽プレーヤーのデモで「本人視点」を選び、再生ボタンを押します。3番目のドラッグで、再生位置の表示が親指に隠れる様子を確認できます。
-2. 「到達域」をオンにして5番目の「プレーヤーを閉じる」を選択します。右手と左手を切り替えたり、握り位置を上げたりして判定が変わるか確認します。
-3. 「30条件を比較する」で全手順または特定の操作を比較します。マスを選ぶとその条件を3Dで確認できます。
+## Quick start
 
-自由視点ではドラッグで回転、ホイールで拡縮します。スペースで再生・停止、左右矢印で前後の操作へ移動できます。
+To build from source, use Node.js 22.13 or later and run these commands from the repository root.
 
-## Codex のチャットから評価する
+```sh
+npm ci
+npm run build
+```
 
-[Thumbsim Skill](skills/thumbsim/SKILL.md) を登録すると、別のアプリの開発中にもチャットから呼び出せます。初回に Thumbsim のルートで実行します。Node.js 22.13 以上、FFmpeg、Playwright の Chromium または Google Chrome が必要です。
+Open `dist/Thumbsim.html` in a browser with WebGL 2 support. The file includes the images, 3D model, and code. Chrome is recommended for importing files and recording video. The app's controls are in Japanese, so this guide includes the on-screen labels alongside their English meanings.
+
+1. In the music player demo, select **First-person view** (本人視点) and press Play. Watch the thumb cover the playback position during the drag in step 3.
+2. Turn on **Reach area** (到達域) and select step 5, **Close player** (プレーヤーを閉じる). Switch hands or move the grip higher to see how the reach estimate changes.
+3. Open **Compare 30 conditions** (30条件を比較する) for the full sequence or a single action. Select a cell to see that setup in 3D.
+
+In **Free view** (自由視点), drag to rotate and scroll to zoom. Press Space to play or pause. Use the left and right arrow keys to move between actions.
+
+## Review an app in Codex
+
+Install the [Thumbsim skill](skills/thumbsim/SKILL.md) to evaluate an app from a Codex chat, even when you are working in another repository. The skill requires Node.js 22.13 or later, FFmpeg, and either Playwright's Chromium or Google Chrome. Run the following once from the Thumbsim repository root.
 
 ```sh
 npm ci
@@ -22,74 +33,84 @@ npm run build
 npm run skill:install
 ```
 
-登録先は `~/.agents/skills/thumbsim` です。このチェックアウトへのシンボリックリンクを作るため、リポジトリはそのまま残します。別の同名 Skill は上書きしません。登録後は新しい Codex チャットで評価したいアプリと操作を指定します。以下は別リポジトリのデモ用音楽プレーヤー Drift を使う例です。
+The installer creates a symlink at `~/.agents/skills/thumbsim` pointing into this checkout. Keep the checkout in place. The installer preserves any unrelated skill with the same name.
 
-> $thumbsim Drift で「Afterglow」を再生し、お気に入りに追加して、再生バーの70%をタップしてから次の曲へ進んで。左手での総移動距離と、押した結果が親指に隠れないかを動画で確認して。
+In a new Codex chat, name the app and the task. The skill uses your language for the conversation and the review. This example uses Drift, a demo music player in a separate repository.
 
-「片手操作を評価して」のように目的が広いときは、Codex が操作例を挙げて何を重視するか聞きます。目的が決まっていればそのまま進めます。[評価の例](skills/thumbsim/references/evaluation.md) には、操作頻度、移動距離、結果の見え方、持ち替えの可能性、新旧 UI の比較があります。
+> $thumbsim In Drift, play “Afterglow,” add it to favorites, tap the seek bar at 70%, and skip to the next track. For a left-handed grip, report total thumb travel and check the video to see whether my thumb hides the result of each tap.
 
-- iOS Simulator で試すには、macOS、Xcode とテスト用画面を用意します。Web アプリを開かずに、[Codex Computer Use](skills/thumbsim/references/computer-use.md) または [cua-driver](skills/thumbsim/references/cua-driver.md) で選択した端末に実際にタップを送ります。Computer Use では画面を確認しながらの操作と端末録画を時刻で合わせます。cua-driver では固定の見出しなどを照合する連続収録か、タップ前後の画像による再構成を選べます。
-- 収録済みの `project.json` を渡すと、端末に再入力せずに評価できます。既定条件は iPhone 16 相当、右手、指先間 190 mm、握り高さ 75 mm です。
-- 本人視点の MP4、30条件の判定、各操作の確認用画像を作ります。チャットのモデルが動画を直接確認できない場合は、全区間から0.25秒ごとに抽出した画像と、各操作の直前・接触時・終了時を照合します。短い変化は該当区間を細かく確認します。
-- 画像と記録には画面の内容が残ります。チャットで扱えるテストデータを使ってください。Skill はユーザーが開いている Codex セッションで評価を行い、別途 `codex exec` を起動しません。
+If you ask for a general one-handed review, Codex proposes a task and asks what matters most. If the goal is clear, it proceeds directly. [Example review questions](skills/thumbsim/references/evaluation.md) cover how often an action occurs, travel distance, visible feedback, possible grip changes, and comparisons between layouts.
 
-## iOS ライブ
+- **Record an app.** On macOS, prepare a test screen in iOS Simulator with Xcode. The skill can send real taps to the selected simulator without opening the Thumbsim web app. [Codex Computer Use](skills/thumbsim/references/computer-use.md) lets Codex inspect each result and synchronize tap timestamps with the device recording. [cua-driver](skills/thumbsim/references/cua-driver.md) can record a sequence by checking a fixed part of the screen before each tap, or reconstruct individual actions from before-and-after images.
+- **Replay a saved task.** Supply a `project.json` to evaluate a recording without sending the actions again. The defaults are an iPhone 16, the right hand, a 190 mm thumb-to-index span, and a 75 mm grip height.
+- **Inspect the result.** The skill produces a first-person MP4, reach estimates for 30 conditions, and images for each action. If the chat model cannot inspect the video directly, it reviews samples every 0.25 seconds across the recording alongside frames from before, during, and after each tap. It can inspect brief changes frame by frame.
+- **Choose test data carefully.** Images and recordings retain the screen contents. Use data you can share in the current chat. The skill runs the review in that session without starting a separate `codex exec` process.
 
-macOS で Xcode、起動済みの iOS Simulator、FFmpeg、`cua-driver` が必要です。ライブ操作はローカルサーバー上で使います。初回は `npm ci` と `npm run build` を実行してください。
+## Live iOS Simulator
 
-1. Device Hub で評価用の端末をコンパクト表示にし、テスト用の画面を開きます。端末名は起動中のほかの端末と重複しないものを使います。`cua-driver status` で停止していれば別のターミナルで `cua-driver serve` を実行します。
-2. `npm start` の URL を開きます。端末寸法と持ち手、指の開き、握り位置を選び、ヘッダーの「iOS ライブ」から評価用の端末を指定します。
-3. 紫の枠を画面の表示部分に合わせます。筐体やツールバーが含まれる場合は、表示部の左上から右下をドラッグして補正してください。表示の向きとサイズは収録中に変えないでください。
-4. 「接続して収録」を押してから3D画面をタップします。**選択した端末へ実際に入力します。** 操作の結果を確認して次の位置を押します。任意でタップ前に操作名を入力できます。到達範囲外や筐体へのタップは送信しません。
-5. 「終了して再生へ」で記録が開きます。収録は最長30秒です。視点や手を変更して再生し、「録画」で3D映像を保存できます。「書き出し」の「プロジェクト」を選ぶと映像フレーム込みで再び開けます。[CLI で MP4 を作る](cli/README.md#収録したプロジェクトから動画を作る)こともできます。
+Use this mode to tap the 3D phone yourself. It requires macOS, Xcode, a booted iOS Simulator, FFmpeg, and `cua-driver`. Build the project as shown in [Quick start](#quick-start) and use the local server for live input.
 
-ライブ入力は縦持ちの単発タップに対応しています。連打、長押し、スワイプは未対応です。実行中は選択したウィンドウのプレビューを `cua-driver` で更新し、`xcrun simctl io recordVideo` で端末の映像だけを別途収録します。動画は無音です。映像はローカルで処理し、端末上の表示内容が記録に残ります。
+1. Open the test screen in Device Hub's compact view. Give the device a name distinct from other booted simulators. Check `cua-driver status`. If the driver is stopped, run `cua-driver serve` in a separate terminal.
+2. Run `npm start` and open the printed URL. Choose the phone, hand, span, and grip height. Select **Live iOS** (iOS ライブ) in the header and pick the target device.
+3. Align the purple outline with the display. If it includes the bezel or toolbar, drag from the top left to the bottom right of the display to correct it. Keep the window size and orientation fixed during recording.
+4. Select **Connect and record** (接続して収録), then tap the 3D screen. **These taps control the selected simulator.** You can name each action before tapping. Check the result before continuing. Thumbsim ignores taps on the case and targets outside the modeled reach.
+5. Select **Finish and replay** (終了して再生へ). A recording lasts up to 30 seconds. Change the camera or hand and use **Record** (録画) to save the 3D video. Choose **Export** (書き出し) → **Project** (プロジェクト) to save the recording with its frames for later playback. You can also [render an MP4 from the CLI](cli/README.md#render-a-recorded-project).
 
-再生では端末映像を最大15fpsで抽出し、画面が静止している間は直前のフレームを使います。操作の送信開始からドライバの応答までを親指が接触する区間として表示します（最短120ms）。最初のタップより700ms以上前の待ち時間を省き、タップ間の経過時間を保持します。ライブ表示は端末やMacの負荷で遅れることがあります。この時間は端末がタッチを受理した正確な時刻やアプリの応答性能を示すものではありません。
+Live input supports individual taps in portrait orientation. Rapid repeated taps, long presses, and swipes are unsupported. Thumbsim uses `cua-driver` to refresh the window preview and `xcrun simctl io recordVideo` to record only the simulator display. It processes the silent footage locally.
 
-## Codex CLI からシナリオを追加する
+Playback samples the device recording at up to 15 fps and reuses the previous frame while the screen is still. The thumb appears to touch the screen from input dispatch until the driver acknowledges it, for at least 120 ms. Playback keeps up to 700 ms before the first tap and preserves the intervals between taps. Load on the Mac or simulator can delay the preview. These timings cannot establish exactly when the device accepted a touch or how quickly the app responded.
 
-ログイン済みの Codex CLI を使います。初回はプロジェクト直下で `npm ci`、`npm run build` の順で実行します。`npm start` で表示されたローカル URL をブラウザで開きます。開発中は `npm run dev` でも利用できます。単体 HTML から直接 CLI は起動できません。
+## Generate a scenario with the Codex CLI
 
-1. 「操作シナリオ」の「Codex で追加」を押し、試したい操作を入力します。デモでは「曲を再生してお気に入りに追加し、再生位置を序盤に戻す」などを試せます。
-2. 操作前のスクショを選びます。「画像を追加」やドロップで読み込むと、既存画像の選択が外れます。選択番号が送信順です。1〜20枚、リクエスト全体で 48 MiB までです。
-3. 「新しいシナリオ」か「今の末尾に追加」を選び、「シナリオを生成」を押します。選択した画像と入力文をローカルの Codex CLI 経由でモデルに送信します。画像は一時的に連番に置き換え、元のファイル名はモデルに送りません。既定は `gpt-6.3-astra` です。モデルを指定する場合は起動時に `THUMBSIM_MODEL` を設定します。
-4. 生成された各操作を選び、タップ位置やドラッグの経路を確認・修正してから追加します。途中で閉じると元のシナリオは変わりません。生成中は「生成を中止」で止められます。
-5. 新規に追加した場合は「操作シナリオ」下のリストで切り替えます。「書き出し」の「プロジェクト」で全シナリオを保存し、「シナリオ」で選択中の手順のみ保存します。
+Sign in to the Codex CLI and [build Thumbsim](#quick-start). Run `npm start` and open the local URL, or use `npm run dev` during development. The standalone HTML file cannot start the CLI.
 
-## 手元のスクショを使う
+1. Under **Scenario** (操作シナリオ), select **Add with Codex** (Codex で追加) and describe the task. In the demo, try “Play the track, add it to favorites, then seek back near the beginning.”
+2. Select the screenshots that precede the actions. Importing files with **Add images** (画像を追加) or drag and drop clears the previous selection. The numbers show the order in which Codex will receive them. Select 1–20 images, with a limit of 48 MiB for the entire request.
+3. Choose **New scenario** (新しいシナリオ) or **Append to current** (今の末尾に追加), then select **Generate scenario** (シナリオを生成). Thumbsim sends the prompt and selected images through the local Codex CLI. It gives the images temporary numbered names so the model does not receive the original filenames. The default model is `gpt-6.3-astra`. Set `THUMBSIM_MODEL` before starting the server to choose a different model.
+4. Inspect each action and adjust the tap point or drag path before adding it. Closing the dialog leaves the original scenario unchanged. Use **Stop generation** (生成を中止) to cancel a running request.
+5. Switch between scenarios in the list under **Scenario** (操作シナリオ). In **Export** (書き出し), choose **Project** (プロジェクト) to save all scenarios or **Scenario** (シナリオ) to save only the selected sequence.
 
-「読み込む」から操作直前の画像を1枚以上選びます。PNG・JPEG・WebP に対応し、ファイル名順に操作が並びます。編集画面で各画像をクリックしてタップ位置を決めます。ドラッグは指の移動方向になぞります。1つの画面で複数回操作するときは「操作を追加」を使います。
+## Use your own screenshots
 
-- 「書き出し」のプロジェクトには画像・手順・端末・手・握り位置・視点の種類が入ります。作業は自動保存されません。ページを閉じる前に保存してください。
-- シナリオ JSON のみを書き出した場合は、同名の画像と一緒に読み込みます。画像左上が (0, 0)、右下が (1, 1) です。画面いっぱいに合わせるので、縦横比の異なる撮影元では歪みます。実機ごとにレイアウトが変わる場合はそれぞれのスクショで確認してください。
-- 「録画」で現在のカメラからシナリオ全体を等速で保存します。操作マーカーや色塗りは入りません。ブラウザで録画中はタブを表示したままにします。
-- 通常の編集・再生・計測はブラウザ内で完結します。[CLI](cli/README.md) の `plan`、`review`、`evaluate` は明示実行時に画像や動画の抽出フレームを Codex に渡します。送ってよい素材だけを指定してください。
+Choose **Import** (読み込む) and select one or more PNG, JPEG, or WebP images showing the screen before each action. Thumbsim orders them by filename. In the editor, click to place a tap or drag in the direction the finger should move. Use **Add action** (操作を追加) for multiple actions on the same screen.
 
-## 計測の前提
+- **Save your work before closing the page.** There is no autosave. An exported project includes images, actions, device, hand, grip, and camera mode.
+- If you export only the scenario JSON, import it together with the matching image files. Coordinates range from (0, 0) at the top left to (1, 1) at the bottom right. Images stretch to fill the display. Use screenshots from each target device if the aspect ratio or layout changes.
+- **Record** (録画) saves the whole scenario at normal speed from the current camera, without action markers or colored overlays. Keep the browser tab visible during recording.
+- Editing, playback, and measurements run in the browser. The [CLI commands](cli/README.md) `plan`, `review`, and `evaluate` send images or extracted video frames to Codex when you run them. Choose only material you can share.
 
-レポートの `travel.plannedMm` は、前の操作の終点から次の始点までの直線距離とドラッグ経路を画面上で合計した予定距離です。指を最初の位置へ運ぶ動きや最後に戻す動きは含みません。途中で届かなくなる場合は、直前までの手順数と距離を `travel.reachablePrefix` で確認できます。実際の指の軌跡や疲労は測定していません。
+## Interpret the measurements
 
-到達判定は操作ごとに計算します。ライブ収録の再生では、指定の握りで最初に届かなかった位置で画面を止め、それ以降の入力を再現しません。端末の変更は同じ画面を拡縮した評価です。実際のレイアウトは対象機種で収録してください。
+**Travel.** In the report, `travel.plannedMm` adds the straight-line distance from the end of each action to the start of the next and the lengths of all drag paths. It excludes movement to the first target and the final return to rest. If a target is unreachable, `travel.reachablePrefix` gives the number of consecutive actions and the distance up to that point. The planned distance cannot tell you the thumb's actual trajectory or how tiring a task feels.
 
-静止画シナリオでは各操作は独立した試行です。届かない場合は限界位置で親指を止めます。操作後の画像があれば、到達できた操作で指が離れると表示します。次の操作は指定された開始画面から始まります。タップが意図した結果になったかは記録した画面で確認してください。ボタン全体のヒット領域、端末の角やカメラ穴、筋力、落下、疲労、個人の関節の制約は未評価です。
+**Reach and playback.** Thumbsim estimates reach for each action. When replaying a live recording, it freezes the screen at the first target outside the selected grip's reach and skips subsequent input. Changing phones scales the same screen. Record the app on each phone to compare actual layouts.
 
-[CHI 2014 のモデル](https://www.netlab.tkk.fi/~oulasvir/pubs/paper2117.pdf)を参考に、親指と人差し指を平面上で広げた指先間距離、握りの高さ、端末の実寸から到達境界を近似します。背面の人差し指を持ち手側から水平に 56 mm 伸ばす想定で、左手は反転します。手の開き幅は 170・180・190・200・210 mm のテスト条件です。分位点や母集団の割合を表しません。
+In screenshot scenarios, each step is an independent trial. The thumb stops at the reach boundary if it cannot reach the target. For a reachable action, an optional result image appears when the thumb lifts. The next step begins with its specified starting image. Check the recorded screen to establish whether the action succeeded. Thumbsim does not model the full hit area, rounded display corners, camera cutouts, muscle strength, drop risk, fatigue, or individual joint limits.
 
-操作の中心点と推定境界の最短距離を符号付きで示します。ドラッグは直線経路で最も余裕の小さい点を使います。「余裕あり」は内側 16 mm 以上、「境界付近」は内側 16 mm 未満、「範囲外」は負です。原研究の交差検証での平均 RMSE は約 16 mm です。16 mm の境界帯は仮の目安で、快適さの実測閾値ではありません。
+**Model assumptions.** Thumbsim estimates the reach boundary from the [CHI 2014 model](https://www.netlab.tkk.fi/~oulasvir/pubs/paper2117.pdf), using physical device dimensions, grip height, and the distance between the tips of the thumb and index finger spread on a flat surface. The index finger extends horizontally 56 mm across the back from the gripping edge. The model mirrors this geometry for the left hand. The comparison uses five test spans of 170, 180, 190, 200, and 210 mm. These values carry no population or percentile estimates.
 
-3D の手は到達判定に合わせて変形する説明用のモデルです。本人視点の遮蔽率はカメラから見た親指を矩形画面に投影して重なった面積を概算します。視線計測や実際の見落としを示す数値ではありません。端末寸法は Apple の [13 mini](https://support.apple.com/ja-jp/111873)、[16](https://support.apple.com/ja-jp/121029)、[16 Pro Max](https://support.apple.com/ja-jp/121032) の公称仕様を使用します。
+**Reach margin.** The signed distance in millimeters runs from the target center to the nearest point on the estimated boundary. For a straight drag, Thumbsim uses the smallest margin along the path.
 
-## 開発と検証
+| Status | On-screen label | Margin |
+| --- | --- | --- |
+| Within reach | 余裕あり | At least 16 mm inside the boundary |
+| Near the boundary | 境界付近 | From 0 to less than 16 mm inside |
+| Outside reach | 範囲外 | Below 0 mm |
 
-Node.js 22.13 以上で、Vite が対応するバージョンを使用します。ブラウザ版の開発は次の手順です。
+The original study reported a mean cross-validation RMSE of about 16 mm. Thumbsim uses that distance as a rough guide. It has no measured threshold for comfort.
+
+**Visibility.** The 3D hand illustrates the reach estimate. In first-person view, Thumbsim projects the thumb onto a rectangular screen to estimate the area it covers. This cannot establish where a person looked or what they missed. Device dimensions come from Apple's specifications for the [iPhone 13 mini](https://support.apple.com/ja-jp/111873), [iPhone 16](https://support.apple.com/ja-jp/121029), and [iPhone 16 Pro Max](https://support.apple.com/ja-jp/121032).
+
+## Development and testing
+
+Use a version of Node.js supported by Vite, at least 22.13. To start the development server, run the following commands.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-`npm run build` で配信用の `dist/` と単体ファイル `dist/Thumbsim.html` ができます。結合テストには FFmpeg と ffprobe、Playwright の Chromium または Google Chrome が必要です。
+The build writes the web app to `dist/` and creates the standalone `dist/Thumbsim.html`. Integration tests require FFmpeg, ffprobe, and either Playwright's Chromium or Google Chrome.
 
 ```sh
 npm run build
@@ -97,4 +118,4 @@ npm test
 npm run test:integration
 ```
 
-CLI の一括処理例、JSON 形式、送信対象は [CLI の使い方](cli/README.md) を参照してください。
+See the [CLI guide](cli/README.md) for batch workflows, JSON formats, and details of what the CLI sends to Codex.
