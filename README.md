@@ -17,13 +17,21 @@ npm ci
 npm run build
 ```
 
-Open `dist/Thumbsim.html` in a browser with WebGL 2 support. The file includes the images, 3D model, and code. Chrome is recommended for importing files and recording video. The app's controls are in Japanese, so this guide includes the on-screen labels alongside their English meanings.
+Open `dist/Thumbsim.html` in a browser with WebGL 2 support. The file includes the images, 3D model, and code. Chrome is recommended for importing files and recording video.
 
-1. In the music player demo, select **First-person view** (本人視点) and press Play. Watch the thumb cover the playback position during the drag in step 3.
-2. Turn on **Reach area** (到達域) and select step 5, **Close player** (プレーヤーを閉じる). Switch hands or move the grip higher to see how the reach estimate changes.
-3. Open **Compare 30 conditions** (30条件を比較する) for the full sequence or a single action. Select a cell to see that setup in 3D.
+1. In the music player demo, select **First person** and press Play. Watch the thumb cover the playback position during the drag in step 3.
+2. Turn on **Reach** and select step 5, **Close player**. Switch hands or move the grip higher to see how the reach estimate changes.
+3. Open **Compare 30 setups** for the full sequence or a single action. Select a cell to see that setup in 3D.
 
-In **Free view** (自由視点), drag to rotate and scroll to zoom. Press Space to play or pause. Use the left and right arrow keys to move between actions.
+In **Orbit**, drag to rotate and scroll to zoom. Press Space to play or pause. Use the left and right arrow keys to move between actions.
+
+## Choose a language
+
+Use the language menu in the header to switch between **English** and **日本語** without losing your playback position or edits. The v0.1.0 download has Japanese controls only. Build from source to use the language menu.
+
+On first launch, Thumbsim uses the first supported language in your browser preferences and defaults to English if neither is listed. It remembers your choice when browser storage is available. Add `?lang=ja` or `?lang=en` to the URL to override the saved choice.
+
+Thumbsim requests new Codex scenarios in the selected language. Existing project text and images stay unchanged. For the [CLI](cli/README.md#choose-a-language), use `--lang ja` or `--lang en`.
 
 ## Review an app in Codex
 
@@ -53,10 +61,10 @@ If you ask for a general one-handed review, Codex proposes a task and asks what 
 Use this mode to tap the 3D phone yourself. It requires macOS, Xcode, a booted iOS Simulator, FFmpeg, and `cua-driver`. Build the project as shown in [Quick start](#quick-start) and use the local server for live input.
 
 1. Open the test screen in Device Hub's compact view. Give the device a name distinct from other booted simulators. Check `cua-driver status`. If the driver is stopped, run `cua-driver serve` in a separate terminal.
-2. Run `npm start` and open the printed URL. Choose the phone, hand, span, and grip height. Select **Live iOS** (iOS ライブ) in the header and pick the target device.
+2. Run `npm start` and open the printed URL. Choose the phone, hand, span, and grip height. Select **Live iOS** in the header and pick the target device.
 3. Align the purple outline with the display. If it includes the bezel or toolbar, drag from the top left to the bottom right of the display to correct it. Keep the window size and orientation fixed during recording.
-4. Select **Connect and record** (接続して収録), then tap the 3D screen. **These taps control the selected simulator.** You can name each action before tapping. Check the result before continuing. Thumbsim ignores taps on the case and targets outside the modeled reach.
-5. Select **Finish and replay** (終了して再生へ). A recording lasts up to 30 seconds. Change the camera or hand and use **Record** (録画) to save the 3D video. Choose **Export** (書き出し) → **Project** (プロジェクト) to save the recording with its frames for later playback. You can also [render an MP4 from the CLI](cli/README.md#render-a-recorded-project).
+4. Select **Connect and record**, then tap the 3D screen. **These taps control the selected simulator.** You can name each action before tapping. Check the result before continuing. Thumbsim ignores taps on the case and targets outside the modeled reach.
+5. Select **Finish and replay**. A recording lasts up to 30 seconds. Change the camera or hand and use **Record** to save the 3D video. Choose **Export** → **Project** to save the recording with its frames for later playback. You can also [render an MP4 from the CLI](cli/README.md#render-a-recorded-project).
 
 Live input supports individual taps in portrait orientation. Rapid repeated taps, long presses, and swipes are unsupported. Thumbsim uses `cua-driver` to refresh the window preview and `xcrun simctl io recordVideo` to record only the simulator display. It processes the silent footage locally.
 
@@ -66,19 +74,19 @@ Playback samples the device recording at up to 15 fps and reuses the previous fr
 
 Sign in to the Codex CLI and [build Thumbsim](#quick-start). Run `npm start` and open the local URL, or use `npm run dev` during development. The standalone HTML file cannot start the CLI.
 
-1. Under **Scenario** (操作シナリオ), select **Add with Codex** (Codex で追加) and describe the task. In the demo, try “Play the track, add it to favorites, then seek back near the beginning.”
-2. Select the screenshots that precede the actions. Importing files with **Add images** (画像を追加) or drag and drop clears the previous selection. The numbers show the order in which Codex will receive them. Select 1–20 images, with a limit of 48 MiB for the entire request.
-3. Choose **New scenario** (新しいシナリオ) or **Append to current** (今の末尾に追加), then select **Generate scenario** (シナリオを生成). Thumbsim sends the prompt and selected images through the local Codex CLI. It gives the images temporary numbered names so the model does not receive the original filenames. The default model is `gpt-6.3-astra`. Set `THUMBSIM_MODEL` before starting the server to choose a different model.
-4. Inspect each action and adjust the tap point or drag path before adding it. Closing the dialog leaves the original scenario unchanged. Use **Stop generation** (生成を中止) to cancel a running request.
-5. Switch between scenarios in the list under **Scenario** (操作シナリオ). In **Export** (書き出し), choose **Project** (プロジェクト) to save all scenarios or **Scenario** (シナリオ) to save only the selected sequence.
+1. Under **Scenario**, select **Add with Codex** and describe the task. In the demo, try “Play the track, add it to favorites, then seek back near the beginning.”
+2. Select the screenshots that precede the actions. Importing files with **Add images** or drag and drop clears the previous selection. The numbers show the order in which Codex will receive them. Select 1–20 images, with a limit of 48 MiB for the entire request.
+3. Choose **New scenario** or **Append to current**, then select **Generate scenario**. Thumbsim sends the prompt and selected images through the local Codex CLI. It gives the images temporary numbered names so the model does not receive the original filenames. The default model is `gpt-6.3-astra`. Set `THUMBSIM_MODEL` before starting the server to choose a different model.
+4. Inspect each action and adjust the tap point or drag path before adding it. Closing the dialog leaves the original scenario unchanged. Use **Stop generation** to cancel a running request.
+5. Switch between scenarios in the list under **Scenario**. In **Export**, choose **Project** to save all scenarios or **Scenario** to save only the selected sequence.
 
 ## Use your own screenshots
 
-Choose **Import** (読み込む) and select one or more PNG, JPEG, or WebP images showing the screen before each action. Thumbsim orders them by filename. In the editor, click to place a tap or drag in the direction the finger should move. Use **Add action** (操作を追加) for multiple actions on the same screen.
+Choose **Import** and select one or more PNG, JPEG, or WebP images showing the screen before each action. Thumbsim orders them by filename. In the editor, click to place a tap or drag in the direction the finger should move. Use **Add action** for multiple actions on the same screen.
 
 - **Save your work before closing the page.** There is no autosave. An exported project includes images, actions, device, hand, grip, and camera mode.
 - If you export only the scenario JSON, import it together with the matching image files. Coordinates range from (0, 0) at the top left to (1, 1) at the bottom right. Images stretch to fill the display. Use screenshots from each target device if the aspect ratio or layout changes.
-- **Record** (録画) saves the whole scenario at normal speed from the current camera, without action markers or colored overlays. Keep the browser tab visible during recording.
+- **Record** saves the whole scenario at normal speed from the current camera, without action markers or colored overlays. Keep the browser tab visible during recording.
 - Editing, playback, and measurements run in the browser. The [CLI commands](cli/README.md) `plan`, `review`, and `evaluate` send images or extracted video frames to Codex when you run them. Choose only material you can share.
 
 ## Interpret the measurements
@@ -93,11 +101,11 @@ In screenshot scenarios, each step is an independent trial. The thumb stops at t
 
 **Reach margin.** The signed distance in millimeters runs from the target center to the nearest point on the estimated boundary. For a straight drag, Thumbsim uses the smallest margin along the path.
 
-| Status | On-screen label | Margin |
+| English | 日本語 | Margin |
 | --- | --- | --- |
-| Within reach | 余裕あり | At least 16 mm inside the boundary |
-| Near the boundary | 境界付近 | From 0 to less than 16 mm inside |
-| Outside reach | 範囲外 | Below 0 mm |
+| In reach | 余裕あり | At least 16 mm inside the boundary |
+| Near limit | 境界付近 | From 0 to less than 16 mm inside |
+| Out of reach | 範囲外 | Below 0 mm |
 
 The original study reported a mean cross-validation RMSE of about 16 mm. Thumbsim uses that distance as a rough guide. It has no measured threshold for comfort.
 
