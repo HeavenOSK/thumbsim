@@ -1,6 +1,8 @@
 # Thumbsim CLI
 
-プロジェクト直下で実行します。録画には Playwright の Chromium または Google Chrome と、`libx264` を含む FFmpeg が必要です。動画の評価には同梱の `ffprobe` も使います。
+**English** | [日本語](README.ja.md)
+
+Run these commands from the repository root. Rendering requires Playwright's Chromium or Google Chrome and an FFmpeg build with `libx264`. Video reviews also use `ffprobe`, which ships with FFmpeg.
 
 ```sh
 npm ci
@@ -9,74 +11,76 @@ npm run build
 npm run thumbsim -- render --demo --out run
 ```
 
-`run/recording.mp4` と `run/report.json` ができます。デモは既定の握り位置とカメラで再生します。出力が残っている場合は `--out run-2` のように別の名前を指定してください。
+The demo uses the default grip and camera. It writes `run/recording.mp4` and `run/report.json`. If those files already exist, choose a new output directory such as `--out run-2`.
 
-## 収録したプロジェクトから動画を作る
+## Render a recorded project
 
-[「iOS ライブ」](../README.md#ios-ライブ)で収録後、「書き出し」から「プロジェクト」を保存します。画像を内包するプロジェクト JSON は単独で録画に使えます。
+After recording a session with [Live iOS Simulator](../README.md#live-ios-simulator), choose **Export** (書き出し) → **Project** (プロジェクト). The project JSON includes the images, so you can render it on its own.
 
 ```sh
 npm run thumbsim -- render project.json --out artifacts/pov --view pov --fps 30
 npm run thumbsim -- render project.json --out artifacts/small-left --side left --span 170
 ```
 
-選択中のシナリオから `recording.mp4`、`report.json`、オフラインで開ける `replay.html` を作ります。端末・手・視点は保存した設定を引き継ぎ、指定した項目だけ上書きします。映像を再生しても端末には再送信されません。
+Each command renders the selected scenario and saves `recording.mp4`, `report.json`, and an offline `replay.html`. Thumbsim keeps the saved device, hand, grip, and camera settings unless you override them. Replaying a project sends no input to the device.
 
-`report.json` の `travel` には選択した端末上の計画距離（mm）、操作間で最長の区間、最初の範囲外操作とその手前までの距離が入ります。[各指標の意味と評価例](../skills/thumbsim/references/evaluation.md) を参照してください。
+The `travel` field in `report.json` includes the planned distance in millimeters on the selected screen, the longest move between actions, the first unreachable step, and the distance covered by the preceding reachable steps. See [metrics and evaluation examples](../skills/thumbsim/references/evaluation.md) for details.
 
-各タップの `recording` に、ステップ内の接触開始・終了時刻（`contactMs`、`releaseMs`）、長さ（`durationMs`）、表示フレーム列（`frames` の `ms` と `screen`）が入ります。通常のタップとドラッグ、`afterScreen` による2枚の静止画の切り替えも引き続き使えます。
+For each recorded tap, `recording` stores the start and end of contact relative to the start of the step (`contactMs` and `releaseMs`), the step duration (`durationMs`), and the displayed frames (`ms` and `screen` in each `frames` entry). You can also use ordinary taps and drags or switch between two still images with `afterScreen`.
 
-## iOS Simulator でタップを記録
+## Record taps in iOS Simulator
 
-この節は CLI の `simulator` コマンドを使う手順です。Codex チャットからは [Computer Use と端末録画を同期する方法](../skills/thumbsim/references/computer-use.md) も選べます。
+This section covers the CLI's `simulator` command. In a Codex chat, you can also [sync Computer Use taps with a screen recording](../skills/thumbsim/references/computer-use.md).
 
-macOS で Xcode、FFmpeg、起動済みの `cua-driver` が必要です。Device Hub のコンパクトウィンドウで確認しています。テスト用アプリを開いて、ほかの端末と異なる名前のウィンドウを1つ表示します。デバイス一覧で UDID を選び、最初のコマンドではウィンドウを確認します。
+You'll need macOS, Xcode, FFmpeg, and a running instance of `cua-driver`. We tested this workflow in Device Hub's compact view. Open the test app in a single window and give the simulator a name distinct from other booted devices. Copy its UDID from the list below. Run `simulator` without `--tap` first to inspect the window.
 
 ```sh
 xcrun simctl list devices booted
-UDID='対象端末のUDID'
-npm run thumbsim -- simulator "$UDID" --out artifacts/session --title 'Drift で再生してお気に入りに追加'
+UDID='replace-with-the-target-UDID'
+npm run thumbsim -- simulator "$UDID" --out artifacts/session --title 'Play a track and add it to favorites in Drift'
 ```
 
-`artifacts/session/window.png` で、縁やツールバーを除いた端末の表示領域を確認します。最初のタップには `--viewport 左,上,幅,高さ` をこの PNG のピクセル単位で、`--tap x,y` は表示領域内の比率（左上が 0,0、右下が 1,1）で指定します。以下はデモ用音楽プレーヤー Drift の「Afterglow」を一時停止した画面での例です。端末やウィンドウに合わせて数値を調整してください。**各コマンドは実際に端末を1回タップします。** 対象と操作結果を1回ずつ確認してください。
+Open `artifacts/session/window.png` and locate the display, excluding the bezel and toolbar. On the first tap, set `--viewport left,top,width,height` in pixels of that PNG. Use `--tap x,y` for coordinates within the display, from (0, 0) at the top left to (1, 1) at the bottom right.
+
+The example starts with “Afterglow” paused in Drift, a demo music player. Adjust the coordinates for your window and device. **Each command with `--tap` sends a real tap to the selected simulator.** Verify the target and check the result of each action before continuing.
 
 ```sh
 npm run thumbsim -- simulator "$UDID" --out artifacts/session \
-  --viewport 63,135,681,1478 --tap 0.50,0.806 --label 'Afterglow を再生' --wait 1350
+  --viewport 63,135,681,1478 --tap 0.50,0.806 --label 'Play Afterglow' --wait 1350
 ```
 
-`1-after.png` で再生ボタンが一時停止に変わったことを確認してから、曲名の右のハートをタップします。`--wait` は操作後の撮影前に待つミリ秒数です。既定値は 700 で、0〜15000 を指定できます。同じフォルダには操作を順番に追加します。初回の表示領域を再利用するので、ウィンドウのサイズや画面の向きは変えずに使います。
+Check that the play button has changed to a pause button in `1-after.png`. Then tap the heart to the right of the track title. The `--wait` option sets the delay between the tap and the screenshot in milliseconds. It defaults to 700 and accepts integers from 0 to 15000. Each tap appends a step to the same session and reuses the initial viewport. Keep the window size and orientation fixed.
 
 ```sh
 npm run thumbsim -- simulator "$UDID" --out artifacts/session \
-  --tap 0.887,0.647 --label 'お気に入りに追加' --wait 1050
+  --tap 0.887,0.647 --label 'Add to favorites' --wait 1050
 ```
 
-- `--tap` を省くと現在のウィンドウを再確認できます。意図しない状態やエラーの場合、同じ操作を繰り返す前に表示を確認します。デバイス名、ウィンドウや寸法が変わった場合は新しいフォルダを指定してください。
-- `simulator` はローカルで動作し、タップ前後の PNG、ウィンドウ情報、`scenario.json` と画像込みの `project.json` を保存します。ビルド済みなら、同じフォルダの `replay.html` をブラウザで開くだけで記録を再生できます。画面に映った情報が残るため、テスト用の画面やデータを使用してください。
-- タップの成否は画面を見て判断します。記録は操作前後の2時点です。待ち時間は再生に使わず、アニメーションの途中や応答速度は評価できません。長押し・ドラッグの実行には未対応です。
-- 端末サイズの変更時は同じ画面を拡縮して比較します。別機種でのレイアウトの変化は、その機種で別途記録してください。
+- If you see an unexpected result or error, inspect the current window by omitting `--tap` before trying again. Use a new directory if the device name, window, or dimensions change.
+- The command saves before and after PNGs, window metadata, `scenario.json`, and a self-contained `project.json` locally. If you've built Thumbsim, you can also open `replay.html` in that directory. Use test data because the files retain the contents of the screen.
+- Check the images to see whether each action succeeded. This command captures just the two states around a tap. Playback skips the wait time, so you can't assess transition animations or response time. The command supports single taps only.
+- Changing device size scales the same screen. To check layout changes on a different model, record the app on that model.
 
-本人視点の動画と30条件の判定を保存する例です。
+To save a first-person video and a reach report for all 30 conditions, run the following command.
 
 ```sh
 npm run thumbsim -- render artifacts/session/scenario.json --out artifacts/left \
   --device standard --side left --span 170 --grip 75 --view pov
 ```
 
-## スクリーンショットから再生
+## Render a scenario from screenshots
 
-操作直前の画面を PNG、JPEG、WebP のいずれかで用意します。例として次の JSON を `scenario.json` に保存し、画像を `screens/` に置きます。ブラウザから書き出したシナリオも使えます。
+Use a PNG, JPEG, or WebP screenshot from immediately before each action. Save the example below as `scenario.json` and place the images in `screens/`. You can also use a scenario exported from the web app.
 
 ```json
 {
   "version": 1,
-  "title": "写真を選択する",
+  "title": "Choose a photo",
   "steps": [
-    { "screen": "home.png", "label": "投稿を開く", "action": "tap", "x": 0.5, "y": 0.91 },
+    { "screen": "home.png", "label": "Open the post", "action": "tap", "x": 0.5, "y": 0.91 },
     {
       "screen": "gallery.png",
-      "label": "一覧を送る",
+      "label": "Scroll through the gallery",
       "action": "drag",
       "x": 0.56,
       "y": 0.78,
@@ -87,41 +91,41 @@ npm run thumbsim -- render artifacts/session/scenario.json --out artifacts/left 
 }
 ```
 
-座標の原点は画像左上の (0,0)、右下は (1,1) です。ドラッグは指を動かす方向に指定します。任意の `afterScreen` には操作後の画像名を指定できます。指定時は到達できた操作で指が離れると画像が切り替わり、各ステップの末尾に1秒の表示時間が加わります。実際の遷移アニメーションやスクロールの挙動は再現しません。
+Coordinates run from (0, 0) at the top left of the image to (1, 1) at the bottom right. For a drag, specify the direction the finger moves. The optional `afterScreen` field names the image to show when the finger lifts after a reachable action. It adds a one-second hold at the end of that step. Still images cannot reproduce the app's transition animations or scrolling behavior.
 
 ```sh
 npm run thumbsim -- render scenario.json --screens ./screens --out trial \
   --device max --side left --span 170 --grip 75 --view pov --fps 20
 ```
 
-- `--device` は `mini`、`standard`、`max` から、`--side` は `left`、`right` から選びます。
-- `--span` は平面上に広げた親指と人差し指の指先間距離（161〜220 mm）、`--grip` は端末下端から背面の人差し指までの高さ（50〜105 mm）です。
-- `--view` は `pov`、`orbit`、`back`、`--fps` は 1〜60 の整数です。指定した 1 条件を 900 × 1200 px で録画します。レポートの `matrix` に同じ握り高さでの 30 条件の推定結果が入ります。
-- `--screens` を省くとシナリオと同じディレクトリから読み込みます。各 `screen` にはファイル名だけを指定します。
-- `render` はビルド済みの画面をループバックで配信し、ヘッドレスで再生します。Codex は呼びません。
+- Choose `mini`, `standard`, or `max` for `--device`, and `left` or `right` for `--side`.
+- `--span` is the distance between the tips of the thumb and index finger spread on a flat surface (161–220 mm). `--grip` is the height of the index finger on the back of the device, measured from the bottom edge (50–105 mm).
+- `--view` accepts `pov`, `orbit`, or `back`. Set `--fps` to an integer from 1 to 60. The video shows one setup at 900 × 1200 px. The report's `matrix` contains estimates for 30 combinations of device, hand, and span at the same grip height.
+- If you omit `--screens`, Thumbsim loads images from the scenario's directory. Give each `screen` a filename without a directory path.
+- `render` serves the build on the loopback interface and plays it in a headless browser. It runs locally without calling Codex.
 
-## Astra を使う場合
+## Plan and review with Astra
 
-以下のコマンドでは画像を Codex に送ります。送信してよい画像のみを用意してください。ログイン済みの Codex CLI と画像入力対応モデルが必要です。既定のモデル名は `gpt-6.3-astra` で、環境変数 `THUMBSIM_MODEL` で変更できます。アカウントでの利用可否は別途確認してください。
+The `plan`, `review`, and `evaluate` commands send images to Codex. Use only material you can share. Sign in to the Codex CLI and choose a model that accepts images. The default is `gpt-6.3-astra`. Set `THUMBSIM_MODEL` to use another model available to your account. The CLI currently requests Japanese scenario titles, action labels, and review text.
 
 ```sh
-npm run thumbsim -- plan ./screens --task '写真を選択する' --out draft.json
+npm run thumbsim -- plan ./screens --task 'Choose a photo' --out draft.json
 npm run thumbsim -- render draft.json --screens ./screens --out draft-run
 npm run thumbsim -- review draft-run/recording.mp4 --out review.md
 ```
 
-- `plan` は対象ディレクトリ直下の対応画像すべて（隠しファイル・リンクを除く 1〜20 枚）、ファイル名、タスクを送ります。生成した座標や画面の順序は再生前に確認できます。
-- `review` は MP4 または WebM から最大 20 枚をほぼ等間隔に抽出して送ります。元の画面、正解、到達判定は渡しません。短い変化は写らないことがあります。判断材料はシミュレーション上の映像に限られます。
-- Codex の実行は一時ディレクトリで行い、`--ephemeral --ignore-user-config --sandbox read-only` を指定してシェルとアプリを無効にします。ローカルの一時ファイルは通常終了時に削除します。
+- `plan` sends the task and all supported images directly inside the specified directory, including their filenames. Use 1–20 images. Hidden files and symbolic links are excluded. You can check the coordinates and screen order before rendering.
+- `review` samples up to 20 roughly evenly spaced frames from an MP4 or WebM and sends them to Codex. The model sees only the simulated view. It receives no source screenshots, expected results, or reach estimates. Brief changes can fall between frames.
+- Thumbsim runs Codex in a temporary directory with `--ephemeral --ignore-user-config --sandbox read-only` and disables the shell, apps, and web search. It removes temporary files on normal exit.
 
-一括実行すると出力ディレクトリに `scenario.json`、`recording.mp4`、`report.json`、`review.md` ができます。一括実行のレビューは画像だけを使った評価に、ローカルで計算した 30 条件の集計と操作別の到達余裕を添えます。
+Run `evaluate` to complete the workflow in one command. It saves `scenario.json`, `recording.mp4`, `report.json`, and `review.md` in the output directory. The review combines the model's observations from the frames with a local summary of the 30 conditions and the reach margin for each action.
 
 ```sh
-npm run thumbsim -- evaluate ./screens --task '写真を選択する' --out study
+npm run thumbsim -- evaluate ./screens --task 'Choose a photo' --out study
 ```
 
-## 検証
+## Verification
 
-`node --test cli/workflow.test.mjs` で録画から静止画の抽出までをテストします。合成画面と Codex のモックを使い、外部への画像送信はありません。
+Run `node --test cli/workflow.test.mjs` to test video rendering and frame extraction. The test uses a synthetic page and a mock Codex executable. No images leave your machine.
 
-本人視点の CLI レポートでは `povThumbOcclusion` に各フレームの時刻（ms）と推定遮蔽率（percent）が入ります。
+In first-person mode, the CLI report's `povThumbOcclusion` field records each frame's timestamp in milliseconds and the estimated percentage of the screen covered by the thumb.
