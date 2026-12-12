@@ -8,6 +8,8 @@ Thumbsim is a local 3D prototype for testing one-handed mobile interfaces. Start
 
 ## Quick start
 
+[Download Thumbsim.html](https://github.com/HeavenOSK/thumbsim/releases/latest/download/Thumbsim.html) and open it in Chrome to try the music player demo or test your own screenshots. The standalone app works offline without installing Node.js. Live iOS input and Codex integration require the source checkout.
+
 To build from source, use Node.js 22.13 or later and run these commands from the repository root.
 
 ```sh
@@ -119,3 +121,7 @@ npm run test:integration
 ```
 
 See the [CLI guide](cli/README.md) for batch workflows, JSON formats, and details of what the CLI sends to Codex.
+
+## License
+
+Thumbsim is available under the [MIT License](LICENSE). Bundled dependencies retain their own licenses. The build writes their notices to `dist/licenses.md` and embeds them in the standalone HTML file.

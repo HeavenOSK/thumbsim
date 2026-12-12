@@ -6,6 +6,8 @@
 
 ## まず試す
 
+[Thumbsim.html をダウンロード](https://github.com/HeavenOSK/thumbsim/releases/latest/download/Thumbsim.html)して Chrome で開くと、音楽プレーヤーのデモや手元のスクショを試せます。単体版は Node.js のインストールなしでオフラインで使えます。iOS ライブと Codex 連携にはリポジトリのソースが必要です。
+
 ソースから試す場合は、Node.js 22.13 以上を用意し、リポジトリのルートでビルドします。
 
 ```sh
@@ -107,3 +109,7 @@ npm run test:integration
 ```
 
 CLI の一括処理例、JSON 形式、送信対象は [CLI の使い方](cli/README.ja.md) を参照してください。
+
+## ライセンス
+
+Thumbsim は [MIT ライセンス](LICENSE) で公開しています。同梱するライブラリにはそれぞれのライセンスが適用されます。ビルド時に各ライブラリのライセンス表記を `dist/licenses.md` に出力し、単体版の HTML にも埋め込みます。
