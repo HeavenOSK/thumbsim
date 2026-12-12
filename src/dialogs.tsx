@@ -17,8 +17,18 @@ import {
 import { assessPath, devices, spans, type Setup, type Status } from './reach'
 import { matrix, pathOf, type Scenario, type Step } from './scenario'
 import { sample, save, type Project, readImage } from './workbench'
+import { t } from './i18n'
 
-export const names = { easy: '余裕あり', stretch: '境界付近', outside: '範囲外' }
+function statusName(status: Status) {
+  if (status === 'easy') return t('余裕あり', 'In reach')
+  if (status === 'stretch') return t('境界付近', 'Near limit')
+  return t('範囲外', 'Out of reach')
+}
+
+function handName(side: Setup['side']) {
+  return side === 'right' ? t('右', 'Right') : t('左', 'Left')
+}
+
 export const sizes = ['XS', 'S', 'M', 'L', 'XL']
 export const marginText = (v: number) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1) + ' mm'
 
@@ -39,6 +49,7 @@ export function Modal({
   }, [])
   return (
     <dialog
+      aria-label={title}
       className={wide ? 'wide' : ''}
       ref={dialog}
       onCancel={onClose}
@@ -52,7 +63,7 @@ export function Modal({
     >
       <div className="dialog-title">
         <h2>{title}</h2>
-        <button className="icon" aria-label="閉じる" onClick={onClose}>
+        <button className="icon" aria-label={t('閉じる', 'Close')} onClick={onClose}>
           <X />
         </button>
       </div>
@@ -61,7 +72,7 @@ export function Modal({
   )
 }
 export function Badge({ status }: { status: Status }) {
-  return <span className={'badge ' + status}>{names[status]}</span>
+  return <span className={'badge ' + status}>{statusName(status)}</span>
 }
 export function Legend() {
   return (
@@ -69,7 +80,7 @@ export function Legend() {
       {(['easy', 'stretch', 'outside'] as const).map((s) => (
         <span key={s} className={s}>
           <i />
-          {names[s]}
+          {statusName(s)}
         </span>
       ))}
     </div>
@@ -106,11 +117,15 @@ export function Compare({
       }) as const,
   )
   return (
-    <Modal title="30条件の比較" onClose={close} wide>
+    <Modal title={t('30条件の比較', 'Compare 30 setups')} onClose={close} wide>
       <div className="dialog-content">
         <div className="select-line">
-          <select aria-label="比較する操作" value={filter} onChange={(e) => set(+e.target.value)}>
-            <option value={-1}>シナリオ全体</option>
+          <select
+            aria-label={t('比較する操作', 'Action to compare')}
+            value={filter}
+            onChange={(e) => set(+e.target.value)}
+          >
+            <option value={-1}>{t('シナリオ全体', 'Entire scenario')}</option>
             {s.steps.map((v, i) => (
               <option key={i} value={i}>
                 {i + 1}. {v.label}
@@ -120,12 +135,16 @@ export function Compare({
           <ChevronDown />
         </div>
         <p className="summary">
-          <strong>{data.filter((d) => d.status !== 'outside').length} / 30</strong> 条件で
-          {filter === -1 ? '全操作が' : '操作が'}最大到達域に収まります。
+          <strong>
+            {data.filter((d) => d.status !== 'outside').length} / {data.length}
+          </strong>{' '}
+          {filter === -1
+            ? t('条件で全操作が最大到達域に収まります。', 'setups let you reach every target.')
+            : t('条件で操作が最大到達域に収まります。', 'setups put this target within reach.')}
         </p>
         <div className="matrix">
           <div className="matrix-row head">
-            <span>端末・持ち手</span>
+            <span>{t('端末・持ち手', 'Phone / hand')}</span>
             {sizes.map((n, i) => (
               <span key={n}>
                 {n}
@@ -138,13 +157,15 @@ export function Compare({
             .map((d, i) => (
               <div className="matrix-row" key={i}>
                 <span>
-                  {devices[d.device].name.replace('iPhone ', '')}・{d.side === 'right' ? '右' : '左'}
+                  {devices[d.device].name.replace('iPhone ', '')}
+                  {t('・', ' · ')}
+                  {handName(d.side)}
                 </span>
                 {data.slice(i * 5, (i + 1) * 5).map((c) => (
                   <button
                     key={c.span}
-                    title={names[c.status] + '・選択して3Dで確認'}
-                    aria-label={devices[c.device].name + ' ' + c.side + ' ' + c.span + ' ' + names[c.status]}
+                    title={statusName(c.status) + t('・選択して3Dで確認', ' · View in 3D')}
+                    aria-label={`${devices[c.device].name} ${handName(c.side)} ${c.span} mm ${statusName(c.status)}`}
                     onClick={() => {
                       change({ device: c.device, span: c.span, grip: c.grip, side: c.side })
                       close()
@@ -164,11 +185,13 @@ export function Compare({
         </div>
         <Legend />
         <p className="help">
-          握り位置を底から {setup.grip} mm
-          に固定した推定です。マスを選ぶとその条件を3Dで確認できます。条件数は利用者の割合を示すものではありません。
+          {t(
+            `握り位置を底から ${setup.grip} mm に固定した推定です。マスを選ぶとその条件を3Dで確認できます。条件数は利用者の割合を示すものではありません。`,
+            `Grip height is fixed at ${setup.grip} mm from the bottom of the phone. Select a cell to see that setup in 3D. These counts do not represent the proportion of users who can reach a target.`,
+          )}
         </p>
         <button className="text-btn" onClick={() => set(index)}>
-          現在の操作を比較
+          {t('現在の操作を比較', 'Compare current action')}
         </button>
       </div>
     </Modal>
@@ -226,7 +249,7 @@ export function Editor({
   async function add(file: File) {
     const [name, url] = await readImage(file)
     if (!/^data:image\/(png|jpeg|webp);base64,/.test(url)) {
-      setError('PNG、JPEG、WebP を選択してください。')
+      setError(t('PNG、JPEG、WebP を選択してください。', 'Choose a PNG, JPEG, or WebP image.'))
       return
     }
     const unique = Object.hasOwn(images, name) ? Date.now() + '-' + name : name
@@ -235,14 +258,18 @@ export function Editor({
   }
   function commit() {
     if (!s.title.trim() || s.steps.some((x) => !x.label.trim())) {
-      setError('タイトルとすべての操作名を入力してください。')
+      setError(t('タイトルとすべての操作名を入力してください。', 'Name the scenario and every action.'))
       return
     }
     apply({ ...project, scenario: s, images }, i)
   }
   return (
     <Modal
-      title={review ? '生成された操作を確認（' + s.steps.length + '件）' : 'シナリオを編集'}
+      title={
+        review
+          ? t(`生成された操作を確認（${s.steps.length}件）`, `Review actions (${s.steps.length})`)
+          : t('シナリオを編集', 'Edit scenario')
+      }
       onClose={close}
       wide
     >
@@ -263,7 +290,11 @@ export function Editor({
               ref.current = null
             }}
           >
-            <img src={images[step.screen]} draggable={false} alt="操作位置を指定するスクリーンショット" />
+            <img
+              src={images[step.screen]}
+              draggable={false}
+              alt={t('操作位置を指定するスクリーンショット', 'Screenshot showing the action target')}
+            />
             <svg viewBox="0 0 100 100" preserveAspectRatio="none">
               {step.action === 'drag' && (
                 <line
@@ -287,28 +318,42 @@ export function Editor({
         </div>
         <div className="edit-fields">
           {review?.append ? (
-            <p className="help">現在の操作の末尾に追加します。各操作を選ぶと位置を確認・修正できます。</p>
+            <p className="help">
+              {t(
+                '現在の操作の末尾に追加します。各操作を選ぶと位置を確認・修正できます。',
+                'These actions will follow the existing ones. Select each action to check or adjust its position.',
+              )}
+            </p>
           ) : (
             <label>
-              シナリオ名
+              {t('シナリオ名', 'Scenario name')}
               <input value={s.title} onChange={(e) => setS({ ...s, title: e.target.value })} />
             </label>
           )}
           <div className="step-picker">
-            <select aria-label="編集するステップ" value={i} onChange={(e) => select(+e.target.value)}>
-              {s.steps.map((t, j) => (
+            <select
+              aria-label={t('編集するステップ', 'Step to edit')}
+              value={i}
+              onChange={(e) => select(+e.target.value)}
+            >
+              {s.steps.map((item, j) => (
                 <option key={j} value={j}>
-                  {j + 1}. {t.label}
+                  {j + 1}. {item.label}
                 </option>
               ))}
             </select>
-            <button className="icon" disabled={timed || !i} title="上に移動" onClick={() => move(-1)}>
+            <button
+              className="icon"
+              disabled={timed || !i}
+              title={t('上に移動', 'Move up')}
+              onClick={() => move(-1)}
+            >
               <ArrowUp />
             </button>
             <button
               className="icon"
               disabled={timed || i === s.steps.length - 1}
-              title="下に移動"
+              title={t('下に移動', 'Move down')}
               onClick={() => move(1)}
             >
               <ArrowDown />
@@ -316,7 +361,7 @@ export function Editor({
             <button
               className="icon"
               disabled={timed || s.steps.length < 2}
-              title="操作を削除"
+              title={t('操作を削除', 'Delete action')}
               onClick={() => {
                 setS({ ...s, steps: s.steps.filter((_, j) => j !== i) })
                 select(Math.min(i, s.steps.length - 2))
@@ -326,16 +371,21 @@ export function Editor({
             </button>
           </div>
           <label>
-            操作名
+            {t('操作名', 'Action name')}
             <input value={step.label} onChange={(e) => patch({ label: e.target.value })} />
           </label>
           {timed ? (
-            <p className="help">収録した映像と操作の同期を保つため、シナリオ名と操作名を編集できます。</p>
+            <p className="help">
+              {t(
+                '収録した映像と操作の同期を保つため、シナリオ名と操作名を編集できます。',
+                'You can rename the scenario and actions. Timing and positions are locked to keep the recording in sync.',
+              )}
+            </p>
           ) : (
             <>
               <div className="step-picker">
                 <select
-                  aria-label="画像"
+                  aria-label={t('画像', 'Image')}
                   value={step.screen}
                   onChange={(e) => patch({ screen: e.target.value })}
                 >
@@ -343,7 +393,7 @@ export function Editor({
                     <option key={n}>{n}</option>
                   ))}
                 </select>
-                <label className="upload" title="別の画像を追加">
+                <label className="upload" title={t('別の画像を追加', 'Add another image')}>
                   <ImagePlus />
                   <input
                     type="file"
@@ -358,12 +408,12 @@ export function Editor({
               </div>
               {Object.keys(images).length > 1 && (
                 <label>
-                  操作後の画像
+                  {t('操作後の画像', 'Image after action')}
                   <select
                     value={step.afterScreen ?? ''}
                     onChange={(e) => patch({ afterScreen: e.target.value || undefined })}
                   >
-                    <option value="">切り替えない</option>
+                    <option value="">{t('切り替えない', 'Keep current image')}</option>
                     {Object.keys(images).map((n) => (
                       <option key={n}>{n}</option>
                     ))}
@@ -379,20 +429,23 @@ export function Editor({
                   }}
                 >
                   <MousePointer2 />
-                  タップ
+                  {t('タップ', 'Tap')}
                 </button>
                 <button
                   className={step.action === 'drag' ? 'selected' : ''}
                   onClick={() => patch({ action: 'drag', endX: step.endX ?? 0.8, endY: step.endY ?? step.y })}
                 >
                   <MoveRight />
-                  ドラッグ
+                  {t('ドラッグ', 'Drag')}
                 </button>
               </div>
               <p className="help">
                 {step.action === 'drag'
-                  ? '画像をなぞるか、始点・終点を選んで指定します。'
-                  : '画像をクリックしてタップ位置を指定します。'}
+                  ? t(
+                      '画像をなぞるか、始点・終点を選んで指定します。',
+                      'Drag on the image or set the start and end points separately.',
+                    )
+                  : t('画像をクリックしてタップ位置を指定します。', 'Click the image to place the tap.')}
               </p>
             </>
           )}
@@ -403,8 +456,8 @@ export function Editor({
                 className={editing === (j === 0 ? 'start' : 'end') ? 'attn' : ''}
                 onClick={() => setEditing(j ? 'end' : 'start')}
               >
-                {j ? '終点' : step.action === 'tap' ? '位置' : '始点'}　{(p.x * 100).toFixed(1)}%,{' '}
-                {(p.y * 100).toFixed(1)}%
+                {j ? t('終点', 'End') : step.action === 'tap' ? t('位置', 'Position') : t('始点', 'Start')}{' '}
+                {(p.x * 100).toFixed(1)}%, {(p.y * 100).toFixed(1)}%
               </button>
             ))}
           </div>
@@ -422,7 +475,7 @@ export function Editor({
           onClick={() => {
             const steps = [...s.steps]
             steps.splice(i + 1, 0, {
-              label: 'タップ ' + (i + 2),
+              label: t('タップ ', 'Tap ') + (i + 2),
               action: 'tap',
               x: 0.5,
               y: 0.5,
@@ -432,15 +485,19 @@ export function Editor({
             select(i + 1)
           }}
         >
-          ＋ 操作を追加
+          {t('＋ 操作を追加', '+ Add action')}
         </button>
         {review && (
           <button className="text-btn" onClick={review.back}>
-            戻る
+            {t('戻る', 'Back')}
           </button>
         )}
         <button className="primary" onClick={commit}>
-          {review ? (review.append ? '末尾に追加' : 'シナリオを追加') : '適用する'}
+          {review
+            ? review.append
+              ? t('末尾に追加', 'Append')
+              : t('シナリオを追加', 'Add scenario')
+            : t('適用する', 'Apply')}
         </button>
       </div>
     </Modal>
@@ -456,7 +513,7 @@ export function ImportDialog({
   replace: (p: Project) => void
 }) {
   return (
-    <Modal title="シナリオを読み込む" onClose={close}>
+    <Modal title={t('シナリオを読み込む', 'Import')} onClose={close}>
       <div className="dialog-content">
         <label
           className="drop"
@@ -468,7 +525,7 @@ export function ImportDialog({
           }}
         >
           <FolderOpen />
-          <strong>ファイルを選択、またはドロップ</strong>
+          <strong>{t('ファイルを選択、またはドロップ', 'Choose files or drop them here')}</strong>
           <span>PNG / JPEG / WebP / JSON</span>
           <input
             type="file"
@@ -479,12 +536,14 @@ export function ImportDialog({
           />
         </label>
         <p className="help">
-          スクショだけを選ぶと、ファイル名順に操作を作成します。CLIで生成したシナリオは、JSON
-          と対象画像を一緒に選択してください。現在の作業を置き換えます。
+          {t(
+            'スクショだけを選ぶと、ファイル名順に操作を作成します。CLIで生成したシナリオは、JSON と対象画像を一緒に選択してください。現在の作業を置き換えます。',
+            'Screenshots alone create actions in filename order. For a CLI scenario, select the JSON file and its images together. Importing replaces your current work.',
+          )}
         </p>
         <button className="minor" onClick={() => replace(sample())}>
           <RotateCcw />
-          デモに戻す
+          {t('デモに戻す', 'Reset to demo')}
         </button>
       </div>
     </Modal>
@@ -500,13 +559,28 @@ export function ExportDialog({
   result: unknown
 }) {
   return (
-    <Modal title="書き出し" onClose={close}>
+    <Modal title={t('書き出し', 'Export')} onClose={close}>
       <div className="dialog-content">
         {(
           [
-            ['プロジェクト', '画像・全シナリオ・手と端末の設定', 'project.json', project],
-            ['シナリオ', '選択中の操作手順のみ', 'scenario.json', project.scenario],
-            ['計測レポート', '各操作の余裕と30条件の判定', 'report.json', result],
+            [
+              t('プロジェクト', 'Project'),
+              t('画像・全シナリオ・手と端末の設定', 'Images, all scenarios, hand and phone settings'),
+              'project.json',
+              project,
+            ],
+            [
+              t('シナリオ', 'Scenario'),
+              t('選択中の操作手順のみ', 'Actions in the selected scenario only'),
+              'scenario.json',
+              project.scenario,
+            ],
+            [
+              t('計測レポート', 'Report'),
+              t('各操作の余裕と30条件の判定', 'Reach margins and results for 30 setups'),
+              'report.json',
+              result,
+            ],
           ] as const
         ).map(([title, sub, name, data]) => (
           <button
@@ -526,7 +600,10 @@ export function ExportDialog({
           </button>
         ))}
         <p className="help">
-          動画は上部の「録画」から保存できます。スクショやシナリオはブラウザの再読み込みで消えます。
+          {t(
+            '動画は上部の「録画」から保存できます。スクショやシナリオはブラウザの再読み込みで消えます。',
+            'Use Record in the toolbar to save a video. Reloading the page clears your screenshots and scenarios.',
+          )}
         </p>
       </div>
     </Modal>
@@ -534,34 +611,44 @@ export function ExportDialog({
 }
 export function About({ close }: { close: () => void }) {
   return (
-    <Modal title="判定の見方" onClose={close}>
+    <Modal title={t('判定の見方', 'How to read the results')} onClose={close}>
       <div className="dialog-content about">
         <p>
-          握りを固定したときの親指の最大到達域を推定し、操作の中心点から境界までの距離を mm
-          で表示します。ドラッグは経路の中で最も遠い位置を使います。
+          {t(
+            '握りを固定したときの親指の最大到達域を推定し、操作の中心点から境界までの距離を mm で表示します。ドラッグは経路の中で最も余裕の小さい位置を使います。',
+            'Reach margin measures the distance in millimeters from the target center to the estimated limit of your thumb’s reach with a fixed grip. For a drag, Thumbsim uses the smallest margin along the path.',
+          )}
         </p>
         <div>
-          <Badge status="easy" /> 境界の内側に 16 mm 以上
+          <Badge status="easy" /> {t('境界の内側に 16 mm 以上', 'At least 16 mm inside the limit')}
         </div>
         <div>
-          <Badge status="stretch" /> 境界の内側に 16 mm 未満
+          <Badge status="stretch" /> {t('境界の内側に 16 mm 未満', 'Less than 16 mm inside the limit')}
         </div>
         <div>
-          <Badge status="outside" /> 境界の外側。指は届く位置で停止
+          <Badge status="outside" />{' '}
+          {t('境界の外側。指は届く位置で停止', 'Beyond the limit. The thumb stops at the edge.')}
         </div>
         <p>
-          16 mm
-          は仮の目安です。手のサイズは机で親指と人差し指を広げた指先間の距離、握り位置は底から背面の人差し指までの高さです。人差し指の深さは
-          56 mm に固定。左手は左右反転です。
+          {t(
+            '16 mm は仮の目安です。手のサイズは机で親指と人差し指を広げた指先間の距離、握り位置は底から背面の人差し指までの高さです。人差し指の深さは 56 mm に固定。左手は左右反転です。',
+            'The 16 mm threshold is a rough guide. Measure hand span between the tips of the thumb and index finger spread on a flat surface. Grip height runs from the bottom of the phone to the index finger on its back. The model assumes the finger extends 56 mm across the back and mirrors the grip for the left hand.',
+          )}
         </p>
         <p>
-          本人視点の「親指の遮蔽」は、この瞬間に3Dの親指で隠れる画面面積の概算です。実際の視線は測っていません。
+          {t(
+            '本人視点の「親指の遮蔽」は、この瞬間に3Dの親指で隠れる画面面積の概算です。実際の視線は測っていません。',
+            'In First person, Thumb coverage estimates how much of the screen the 3D thumb hides at this moment. Thumbsim does not track your gaze.',
+          )}
         </p>
         <p>
-          各操作は独立して試します。次のスクショへの切り替えはシナリオの進行を示します。3Dの手は説明用で、筋力や安定性、実際の成功率は測定しません。
+          {t(
+            '静止画の各操作は独立して試します。次のスクショへの切り替えはシナリオの進行を示します。3Dの手は説明用で、筋力や安定性、実際の成功率は測定しません。',
+            'Screenshot scenarios test each action independently. A new image marks the next step. The 3D hand illustrates reach and cannot measure strength, grip stability, or actual success rates.',
+          )}
         </p>
         <a href="https://www.netlab.tkk.fi/~oulasvir/pubs/paper2117.pdf" target="_blank" rel="noreferrer">
-          モデルの出典 · CHI 2014 <ArrowUpRight />
+          {t('モデルの出典 · CHI 2014', 'Reach model · CHI 2014')} <ArrowUpRight />
         </a>
       </div>
     </Modal>
