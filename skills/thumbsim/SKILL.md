@@ -15,7 +15,7 @@ Use the user's language for both the conversation and the review. Turn the goal 
 
 ## Choose the input
 
-Use the absolute path to `scripts/thumbsim` beside this file as `TS`. Run it from the app's project. Keep recordings and outputs in a new private directory outside version control. Rendering requires Node.js 22.13 or later, FFmpeg, and Chromium or Chrome. If needed, build once with `npm ci && npm run build` in the Thumbsim repository.
+Use the absolute path to `scripts/thumbsim` beside this file as `TS`. Run it from the app's project. For Japanese or English requests, use `--lang ja` or `--lang en` to match the command output and report notes to the review language. Preserve the original project text. Keep recordings and outputs in a new private directory outside version control. Rendering requires Node.js 22.13 or later, FFmpeg, and Chromium or Chrome. If needed, build once with `npm ci && npm run build` in the Thumbsim repository.
 
 - **Saved project or scenario** — Go to [playback and review](#playback-and-review). Do not send the actions to the device again.
 - **Video only** — Review what the footage shows. Skip steps that require a project or report. Do not infer millimeters without screen dimensions and coordinates.

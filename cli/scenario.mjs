@@ -144,9 +144,9 @@ export function validate(input) {
 // Add the local measurements only after the independent, image-only review.
 export function summary({ setup, steps, matrix }) {
   const names = {
-    easy: t('余裕あり', 'Within reach'),
-    stretch: t('境界付近', 'Near the boundary'),
-    outside: t('範囲外', 'Outside reach'),
+    easy: t('余裕あり', 'In reach'),
+    stretch: t('境界付近', 'Near limit'),
+    outside: t('範囲外', 'Out of reach'),
   }
   const hand = setup.side === 'left' ? t('左手', 'left hand') : t('右手', 'right hand')
   const complete = matrix.filter((row) => row.complete).length

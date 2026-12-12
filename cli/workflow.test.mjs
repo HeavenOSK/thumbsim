@@ -118,5 +118,5 @@ test('evaluate with a synthetic page, mock model and real MP4 round trip', { tim
   const english = (name) => readFile(join(dir, 'english', name), 'utf8')
   assert.deepEqual(JSON.parse(await english('scenario.json')), scenario)
   assert.equal(JSON.parse(await english('report.json')).setup.lang, 'en')
-  assert.match(await english('review.md'), /選択 .*Outside reach.*-9\.5 mm.*1 \/ 2[^]*mock review/)
+  assert.match(await english('review.md'), /選択 .*Out of reach.*-9\.5 mm.*1 \/ 2[^]*mock review/)
 })

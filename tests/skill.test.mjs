@@ -26,7 +26,10 @@ test('skill installation is repeatable and refuses an unrelated skill', async (t
   await install()
   const link = join(dir, '.agents/skills/thumbsim')
   assert.equal(await realpath(link), await realpath('skills/thumbsim'))
-  await exec(join(link, 'scripts/thumbsim'), ['--help'], { cwd: dir })
+  const help = async (lang) =>
+    (await exec(join(link, 'scripts/thumbsim'), ['--lang', lang, '--help'], { cwd: dir })).stdout
+  assert.match(await help('en'), /record only, no input/)
+  assert.match(await help('ja'), /録画のみ、入力なし/)
   await rm(link)
   await symlink(dir, link)
   await assert.rejects(install())
@@ -166,7 +169,7 @@ test(
     const render = () =>
       exec(
         resolve('skills/thumbsim/scripts/thumbsim'),
-        ['render', 'project.json', '--out', 'result', '--side', 'left', '--span', '170'],
+        ['render', 'project.json', '--out', 'result', '--side', 'left', '--span', '170', '--lang', 'ja'],
         { cwd: dir },
       )
     await render()
@@ -178,7 +181,9 @@ test(
       sheets: [{ file: 'timeline-001.jpg', firstMs: 0, count: 4 }],
     })
     assert.equal((await file('timeline-001.jpg')).readUInt16BE(0), 0xffd8)
-    const { travel } = JSON.parse(await file('report.json'))
+    const { travel, notes } = JSON.parse(await file('report.json'))
+    assert.match(notes, /握りを固定/)
+    assert.equal(data.steps[0].label, 'Favorite')
     assert.equal(travel.plannedMm, 0)
     assert.equal(travel.firstUnreachableStep, 1)
     assert.equal(data.conditions, 30)

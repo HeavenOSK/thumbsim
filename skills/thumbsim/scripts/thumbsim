@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { runCLI, t } from '../../../cli/i18n.mjs'
 import { listDevices } from '../../../cli/live-device.mjs'
 import { record } from '../../../cli/record.mjs'
 import { simulator } from '../../../cli/simulator.mjs'
@@ -11,16 +12,22 @@ import { evidence } from './evidence.mjs'
 import { capture, sync } from './computer-use.mjs'
 
 const root = resolve(import.meta.dirname, '../../..')
-const usage = `thumbsim devices
+function help() {
+  return `thumbsim [--lang ja|en] ${t('コマンド', 'command')}
+thumbsim devices
 thumbsim simulator UDID --out SESSION [--tap X,Y --viewport L,T,W,H --label TEXT --wait MS]
-thumbsim run SESSION  (reads SESSION/plan.json and sends taps to the inspected device)
-thumbsim capture UDID --out SESSION [--seconds 30]  (record only, no input)
-thumbsim sync SESSION  (combine capture.json and Computer Use taps.json, no input)
+thumbsim run SESSION  (${t('plan.json に従い対象端末にタップを送信', 'send taps from plan.json to the selected device')})
+thumbsim capture UDID --out SESSION [--seconds 30]  (${t('録画のみ、入力なし', 'record only, no input')})
+thumbsim sync SESSION  (${t('録画と Computer Use のタップを同期、入力なし', 'combine capture.json and Computer Use taps.json, no input')})
 thumbsim render PROJECT.json --out DIR [--side left|right --span MM --device mini|standard|max --grip MM]`
+}
 const fps = 20
 
 function checkBuild() {
-  if (!existsSync(join(root, 'dist', 'Thumbsim.html'))) throw Error('Run npm ci and npm run build in ' + root)
+  if (!existsSync(join(root, 'dist', 'Thumbsim.html')))
+    throw Error(
+      t(`${root} で npm ci と npm run build を実行してください。`, `Run npm ci and npm run build in ${root}`),
+    )
 }
 
 async function render(input, out, args) {
@@ -46,6 +53,7 @@ async function render(input, out, args) {
 
 async function main([command, ...args]) {
   process.umask(0o077)
+  const usage = help()
   if (!command || ['-h', '--help'].includes(command)) return console.log(usage)
   if (command === 'devices' && !args.length) return console.log(JSON.stringify(await listDevices(), null, 2))
   if (command === 'simulator') return simulator(args)
@@ -87,7 +95,7 @@ async function main([command, ...args]) {
   )
 }
 
-main(process.argv.slice(2)).catch((error) => {
+runCLI(process.argv.slice(2), main).catch((error) => {
   console.error('thumbsim:', error.message)
   process.exitCode = 1
 })
