@@ -101,9 +101,15 @@ test('review, switch, append and restore generated scenarios', { timeout: 40000 
   languages.clear()
   await p.goto('http://127.0.0.1:4141/?lang=en')
   await p.locator('.codex-add').click()
+  // Japanese filenames retain their original order in the English workbench.
+  await p
+    .locator('.screens input[type=file]')
+    .setInputFiles(['一.png', '亜10.png', '亜2.png'].map((name) => ({ ...file, name })))
+  await p.locator('.shot[title="亜2.png"]').waitFor()
   await p.getByLabel('What would you like to try?').fill('Try again')
   await click('Generate scenario')
   await p.getByRole('alert').filter({ hasText: 'Could not generate a scenario.' }).waitFor()
+  assert.deepEqual(requests.at(-1).names, ['亜2.png', '亜10.png', '一.png'])
   assert.deepEqual([...languages], ['/api/codex/status/en', '/api/codex/plan/en'])
   assert.ok(await p.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth))
   await click('Cancel')

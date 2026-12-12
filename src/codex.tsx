@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, ImagePlus, LoaderCircle, Sparkles, Terminal } from 'lucide-react'
 import { Editor, Modal } from './dialogs'
 import { parseScenario, type Images } from './scenario'
-import { readImage, type Project } from './workbench'
+import { compareImages, readImage, type Project } from './workbench'
 import { decodeImages } from './player'
 import { language, t } from './i18n'
 import type { Setup } from './reach'
@@ -69,7 +69,7 @@ export function CodexDialog({ project, setup, close, apply }: Props) {
         throw Error(t('一度に追加できる画像は20枚までです。', 'Add up to 20 images at a time.'))
       const added: Images = {}
       const names: string[] = []
-      for (const file of files.sort((a, b) => a.name.localeCompare(b.name, language(), { numeric: true }))) {
+      for (const file of files.sort(compareImages)) {
         const [base, url] = await readImage(file)
         let name = base,
           n = 1

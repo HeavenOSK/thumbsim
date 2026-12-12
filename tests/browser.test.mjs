@@ -218,6 +218,19 @@ test(
     await p.goto(offline + '?lang=de')
     await ready()
     assert.equal(await lang(), 'en')
+    await p.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new DOMException('Storage disabled', 'SecurityError')
+        },
+      })
+    })
+    await p.goto(offline)
+    await ready()
+    assert.equal(await lang(), 'en')
+    await picker.selectOption('ja')
+    assert.equal(await lang(), 'ja')
+    assert.equal(await title(), '音楽プレーヤー')
     assert.deepEqual(errors, [])
   },
 )

@@ -31,6 +31,11 @@ export function localizeDemo(project: Project): Project {
     otherScenarios: project.otherScenarios?.map(localize),
   }
 }
+// File order defines the operation sequence. Keep the original browser sort
+// order regardless of the language used to display the controls.
+const filenames = new Intl.Collator('ja', { numeric: true })
+export const compareImages = (a: File, b: File) => filenames.compare(a.name, b.name)
+
 export function readImage(file: File): Promise<[string, string]> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -44,9 +49,7 @@ export async function loadFiles(files: File[]): Promise<Project> {
   if (!files.length) throw Error(t('画像かプロジェクトを選んでください。', 'Choose an image or a project.'))
   const json = files.filter((f) => /\.json$/i.test(f.name))
   if (json.length > 1) throw Error(t('JSON は1つだけ指定してください。', 'Select only one JSON file.'))
-  const pictures = files
-    .filter((f) => /\.(png|jpe?g|webp)$/i.test(f.name))
-    .sort((a, b) => a.name.localeCompare(b.name, language(), { numeric: true }))
+  const pictures = files.filter((f) => /\.(png|jpe?g|webp)$/i.test(f.name)).sort(compareImages)
   if (pictures.length + json.length !== files.length)
     throw Error(t('PNG、JPEG、WebP、JSON を選んでください。', 'Choose PNG, JPEG, WebP, or JSON files.'))
   const images = Object.fromEntries(await Promise.all(pictures.map(readImage)))

@@ -396,7 +396,9 @@ function App() {
               </div>
               <div className="readout">
                 <div className="row">
-                  <span className="step-num">STEP {digits(index + 1)}</span>
+                  <span className="step-num">
+                    {t('操作', 'STEP')} {digits(index + 1)}
+                  </span>
                   <Badge status={active.status} />
                 </div>
                 <strong title={active.label}>{active.label}</strong>
