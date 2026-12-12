@@ -6,6 +6,7 @@ import { frame, recordedMotion, type Scenario } from './scenario'
 import { buildTrace } from './trace'
 import type { Project } from './workbench'
 import { marginText } from './dialogs'
+import { language, t } from './i18n'
 import './live.css'
 
 type Device = { udid: string; name: string }
@@ -15,18 +16,32 @@ type Capture = { taps: Tap[]; frames: { ms: number; url: string }[]; endMs: numb
 type WindowShot = { image: ImageBitmap; id: number }
 type Binding = { session: string; device: Device; shot: WindowShot }
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
-const reason = (e: unknown) => (e instanceof Error ? e.message : '接続を確認してください。')
+const reason = (e: unknown) =>
+  e instanceof Error && !(e instanceof TypeError) && !(e instanceof SyntaxError)
+    ? e.message
+    : t('接続を確認してください。', 'Check your connection to the local server.')
+const tapLabel = (number: number) => t(`タップ ${number}`, `Tap ${number}`)
+const setupLabel = ({ device, side, span }: Setup) =>
+  [
+    devices[device].name,
+    side === 'right' ? t('右手', 'Right hand') : t('左手', 'Left hand'),
+    `${span} mm`,
+  ].join(t(' ・ ', ' · '))
+
 async function request(path: string, data: object) {
   const res = await fetch('/api/simulator/' + path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Thumbsim': '1' },
+    headers: { 'Content-Type': 'application/json', 'X-Thumbsim': '1', 'Accept-Language': language() },
     body: JSON.stringify(data),
     keepalive: path === 'disconnect',
   })
   if (!res.ok)
     throw Error(
       (await res.json().catch(() => null))?.error ||
-        'ライブ接続に失敗しました。ローカルサーバーを確認してください。',
+        t(
+          'ライブ接続に失敗しました。ローカルサーバーを確認してください。',
+          'Could not connect to Live iOS. Check the local server.',
+        ),
     )
   return res
 }
@@ -82,7 +97,7 @@ function Calibration({ image, box, change }: { image: ImageBitmap; box: Box; cha
       ref={ref}
       width={image.width}
       height={image.height}
-      aria-label="収録する端末の表示領域"
+      aria-label={t('収録する端末の表示領域', 'Device display area to record')}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
         first.current = at(e)
@@ -150,7 +165,7 @@ export function Live({ setup, close, apply }: Props) {
         shot.image.close()
         return void disconnect(id)
       }
-      setTitle(device.name + ' の操作')
+      setTitle(t(`${device.name} の操作`, `Actions on ${device.name}`))
       setLink({ session: id, device, shot })
       setBox(initialBox(shot.image))
     } catch (e) {
@@ -179,7 +194,7 @@ export function Live({ setup, close, apply }: Props) {
       className="live-shell"
       role="dialog"
       aria-modal="true"
-      aria-label="iOS ライブ"
+      aria-label={t('iOS ライブ', 'Live iOS')}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !live && !busy) close()
       }}
@@ -196,9 +211,9 @@ export function Live({ setup, close, apply }: Props) {
           <div className="live-controls">
             <div className="row">
               <h2>
-                <MonitorSmartphone /> iOS ライブ
+                <MonitorSmartphone /> {t('iOS ライブ', 'Live iOS')}
               </h2>
-              <button className="icon" autoFocus disabled={busy} title="閉じる" onClick={close}>
+              <button className="icon" autoFocus disabled={busy} title={t('閉じる', 'Close')} onClick={close}>
                 <X />
               </button>
             </div>
@@ -206,10 +221,13 @@ export function Live({ setup, close, apply }: Props) {
               <>
                 <strong>{link.device.name}</strong>
                 <p>
-                  紫の枠を端末の表示部分に合わせます。ずれている場合は左上から右下へドラッグしてください。
+                  {t(
+                    '紫の枠を端末の表示部分に合わせます。ずれている場合は左上から右下へドラッグしてください。',
+                    'Match the purple outline to the display. To adjust it, drag from the top left to the bottom right of the screen.',
+                  )}
                 </p>
                 <div className="live-box">
-                  {['左', '上', '幅', '高さ'].map((name, i) => (
+                  {[t('左', 'Left'), t('上', 'Top'), t('幅', 'Width'), t('高さ', 'Height')].map((name, i) => (
                     <label key={name}>
                       {name}
                       <input
@@ -226,27 +244,34 @@ export function Live({ setup, close, apply }: Props) {
                   ))}
                 </div>
                 <label>
-                  シナリオ名
+                  {t('シナリオ名', 'Scenario name')}
                   <input value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} />
                 </label>
                 <p className="live-note">
-                  {devices[setup.device].name} ・ {setup.side === 'right' ? '右手' : '左手'} ・ {setup.span}{' '}
-                  mm
+                  {setupLabel(setup)}
                   <br />
-                  3D画面を押すと実際に操作します。端末の映像とタップを最大30秒間ローカルに記録します。
+                  {t(
+                    '3D画面を押すと実際に操作します。端末の映像とタップを最大30秒間ローカルに記録します。',
+                    'Taps on the 3D screen control the simulator. Thumbsim records the display and taps locally for up to 30 seconds.',
+                  )}
                 </p>
                 <button className="primary" onClick={start} disabled={busy || !title.trim()}>
                   <CircleDot />
-                  {busy ? '準備中…' : '接続して収録'}
+                  {busy ? t('準備中…', 'Preparing…') : t('接続して収録', 'Connect and record')}
                 </button>
               </>
             ) : (
               <>
-                <p>Device Hub で評価用のシミュレータを開き、コンパクト表示にして選択してください。</p>
+                <p>
+                  {t(
+                    'Device Hub で評価用のシミュレータを開き、コンパクト表示にして選択してください。',
+                    'Open the simulator in Device Hub, switch to compact view, then select it here.',
+                  )}
+                </p>
                 {available === undefined ? (
-                  <p>端末を確認中…</p>
+                  <p>{t('端末を確認中…', 'Looking for devices…')}</p>
                 ) : !available.length ? (
-                  <p>接続できる端末がありません。</p>
+                  <p>{t('接続できる端末がありません。', 'No devices available.')}</p>
                 ) : (
                   available.map((d) => (
                     <button
@@ -262,7 +287,7 @@ export function Live({ setup, close, apply }: Props) {
                 )}
                 <button className="minor" disabled={busy || !available} onClick={list}>
                   <RefreshCw />
-                  再読み込み
+                  {t('再読み込み', 'Refresh')}
                 </button>
               </>
             )}
@@ -293,7 +318,7 @@ function Monitor({
   const [taps, setTaps] = useState<Tap[]>([])
   const [seconds, setSeconds] = useState(0)
   const [problem, error] = useState('')
-  const [status, setStatus] = useState('接続中…')
+  const [status, setStatus] = useState(t('接続中…', 'Connecting…'))
   const [mode, setMode] = useState<'starting' | 'ready' | 'tapping' | 'stopped' | 'saving' | 'failed'>(
     'starting',
   )
@@ -324,7 +349,7 @@ function Monitor({
       const scenario: Scenario = {
         version: 1,
         title,
-        steps: [{ ...p, label: 'タップ', action: 'tap', screen: 'live' }],
+        steps: [{ ...p, label: t('タップ', 'Tap'), action: 'tap', screen: 'live' }],
       }
       return frame(scenario, 0, setup)
     }
@@ -354,7 +379,7 @@ function Monitor({
       failed = true
       error(reason(e))
       setMode('stopped')
-      setStatus('中断しました。操作は再送しません。')
+      setStatus(t('中断しました。操作は再送しません。', 'Stopped. Thumbsim will not resend the tap.'))
     }
     async function poll() {
       if (disposed || failed || stopping) return
@@ -367,7 +392,7 @@ function Monitor({
         }
         if (!disposed && !touching && !stopping && !failed) {
           setMode('ready')
-          setStatus('画面上の操作位置をタップ')
+          setStatus(t('画面上の操作位置をタップ', 'Tap a target on the screen'))
         }
       } catch (e) {
         if (!disposed) fail(e)
@@ -388,26 +413,35 @@ function Monitor({
       current = pose(point)
       contact = performance.now() + 320
       release = blocked ? contact + 120 : Infinity
-      setStatus(blocked ? '範囲外のため送信しません' : '親指を移動中…')
+      setStatus(
+        blocked
+          ? t('範囲外のため送信しません', 'Out of reach. Tap skipped.')
+          : t('親指を移動中…', 'Moving the thumb…'),
+      )
       animate()
       try {
         await Promise.all([wait(320), sampling])
         if (disposed || stopping || failed) return
         if (blocked) {
-          error('この握りでは届きません。端末への入力はありません。')
+          error(
+            t(
+              'この握りでは届きません。端末への入力はありません。',
+              'This target is out of reach with the current grip. No tap was sent.',
+            ),
+          )
           await wait(400)
           return
         }
-        const label = name.current?.value.trim() || 'タップ ' + (count + 1)
+        const label = name.current?.value.trim() || tapLabel(count + 1)
         lastContact = performance.now()
-        setStatus('タップ送信中…')
+        setStatus(t('タップ送信中…', 'Sending tap…'))
         const event = await call<Tap>('tap', { session, point, label, frame: serial })
         if (disposed) return
         count++
-        setTaps((t) => [...t, event])
+        setTaps((previous) => [...previous, event])
         if (name.current) name.current.value = ''
         error('')
-        setStatus('画面を確認中…')
+        setStatus(t('画面を確認中…', 'Checking the screen…'))
       } catch (e) {
         if (!disposed) fail(e)
       } finally {
@@ -461,7 +495,7 @@ function Monitor({
       clearInterval(clock)
       clearTimeout(timer)
       setMode('saving')
-      setStatus('映像とタップを同期中…')
+      setStatus(t('映像とタップを同期中…', 'Syncing video and taps…'))
       try {
         await Promise.all([sampling, touching])
         if (disposed) return
@@ -479,7 +513,7 @@ function Monitor({
         if (!disposed) {
           error(reason(e))
           setMode('failed')
-          setStatus('収録を完了できませんでした。')
+          setStatus(t('収録を完了できませんでした。', 'Could not finish recording.'))
         }
       }
     }
@@ -500,9 +534,9 @@ function Monitor({
   return (
     <div className="live-monitor">
       <div className="live-feed">
-        <canvas ref={ref} aria-label="ライブ操作用の3D端末" />
+        <canvas ref={ref} aria-label={t('ライブ操作用の3D端末', '3D phone for live input')} />
         <div className="live-indicator">
-          <i /> LIVE　00:{String(seconds).padStart(2, '0')} / 00:30
+          <i /> {t('収録中', 'LIVE')} 00:{String(seconds).padStart(2, '0')} / 00:30
         </div>
       </div>
       <div className="live-controls">
@@ -512,20 +546,20 @@ function Monitor({
           </h2>
         </div>
         <div className="live-note">
-          {devices[setup.device].name} ・ {setup.side === 'right' ? '右手' : '左手'} ・ {setup.span} mm
+          {setupLabel(setup)}
           <br />
-          握り位置 {setup.grip} mm
+          {t('握り位置', 'Grip height')} {setup.grip} mm
         </div>
         <p role="status">{status}</p>
         <label>
-          次の操作名（任意）
-          <input ref={name} maxLength={120} placeholder={'タップ ' + (taps.length + 1)} disabled={disabled} />
+          {t('次の操作名（任意）', 'Next action name (optional)')}
+          <input ref={name} maxLength={120} placeholder={tapLabel(taps.length + 1)} disabled={disabled} />
         </label>
         <div className="live-log">
-          {taps.map((t, i) => (
+          {taps.map((tap, i) => (
             <div className="row" key={i}>
-              <span>{t.label}</span>
-              <b>{marginText(assess(setup, t).margin)}</b>
+              <span>{tap.label}</span>
+              <b>{marginText(assess(setup, tap).margin)}</b>
             </div>
           ))}
         </div>
@@ -537,12 +571,12 @@ function Monitor({
         {mode !== 'failed' && (
           <button className="primary" disabled={disabled || !taps.length} onClick={() => finish.current()}>
             <Square />
-            終了して再生へ
+            {t('終了して再生へ', 'Finish and replay')}
           </button>
         )}
         <button className="minor" disabled={disabled} onClick={close}>
           <X />
-          {mode === 'failed' ? '閉じる' : '収録を破棄'}
+          {mode === 'failed' ? t('閉じる', 'Close') : t('収録を破棄', 'Discard recording')}
         </button>
       </div>
     </div>

@@ -19,7 +19,7 @@ test(
       return chromium.launch({ channel: 'chrome' })
     })
     t.after(() => browser.close())
-    const page = await browser.newPage({ viewport: { width: 1180, height: 820 } })
+    const page = await browser.newPage({ locale: 'ja-JP', viewport: { width: 1180, height: 820 } })
     page.setDefaultTimeout(12000)
     const [before, after] = await page.evaluate(() =>
       ['#a7f', '#cee'].map((color) => {
@@ -33,11 +33,13 @@ test(
       }),
     )
     const taps = []
+    const languages = new Set()
     let frameId = 0
     await page.route('**/api/simulator/*', async (route) => {
       const req = route.request(),
         path = req.url().split('/').pop()
       const values = req.postDataJSON()
+      languages.add(req.headers()['accept-language'])
       if (path === 'frame') {
         await route.fulfill({
           body: Buffer.from((taps.length ? after : before).split(',')[1], 'base64'),
@@ -97,5 +99,20 @@ test(
     const saved = JSON.parse(text)
     assert.equal(saved.scenario.steps[0].recording.releaseMs, 1090)
     assert.deepEqual(Object.values(saved.images), [before, after])
+    assert.deepEqual([...languages], ['ja'])
+    languages.clear()
+
+    await page.goto('http://127.0.0.1:' + app.httpServer.address().port + '/?lang=en')
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.locator('.live-open').click()
+    const live = page.getByRole('dialog', { name: 'Live iOS' })
+    await live.getByRole('button', { name: 'Demo phone' }).click()
+    assert.equal(await live.getByLabel('Scenario name').inputValue(), 'Actions on Demo phone')
+    assert.ok(await live.locator('.live-modal').evaluate((el) => el.scrollWidth <= el.clientWidth))
+    await button('Connect and record').click()
+    await live.getByText('Tap a target on the screen').waitFor()
+    await live.getByPlaceholder('Tap 1').waitFor()
+    await button('Discard recording').click()
+    assert.deepEqual([...languages], ['en'])
   },
 )
