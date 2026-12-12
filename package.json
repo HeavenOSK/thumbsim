@@ -1,0 +1,38 @@
+{
+  "name": "thumbsim",
+  "version": "0.1.0",
+  "description": "A local 3D workbench for one-handed mobile UI reach and visibility tests",
+  "type": "module",
+  "bin": {
+    "thumbsim": "./cli/thumbsim.mjs"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build && node scripts/standalone.mjs",
+    "start": "vite preview --host 127.0.0.1",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "thumbsim": "node cli/thumbsim.mjs",
+    "skill:install": "node scripts/install-skill.mjs",
+    "test:integration": "node --experimental-strip-types --test cli/workflow.test.mjs tests/*.test.mjs",
+    "format": "prettier --write src cli tests scripts vite.config.ts"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "lucide-react": "^0.548.0",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1",
+    "three": "~0.180.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/three": "~0.180.0",
+    "playwright": "1.66.0",
+    "prettier": "^3.10.2",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.2"
+  }
+}
