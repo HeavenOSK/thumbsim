@@ -8,11 +8,14 @@ import { listDevices } from '../../../cli/live-device.mjs'
 import { record } from '../../../cli/record.mjs'
 import { simulator } from '../../../cli/simulator.mjs'
 import { evidence } from './evidence.mjs'
+import { capture, sync } from './computer-use.mjs'
 
 const root = resolve(import.meta.dirname, '../../..')
 const usage = `thumbsim devices
 thumbsim simulator UDID --out SESSION [--tap X,Y --viewport L,T,W,H --label TEXT --wait MS]
 thumbsim run SESSION  (reads SESSION/plan.json and sends taps to the inspected device)
+thumbsim capture UDID --out SESSION [--seconds 30]  (record only, no input)
+thumbsim sync SESSION  (combine capture.json and Computer Use taps.json, no input)
 thumbsim render PROJECT.json --out DIR [--side left|right --span MM --device mini|standard|max --grip MM]`
 const fps = 20
 
@@ -48,9 +51,18 @@ async function main([command, ...args]) {
   if (command === 'devices' && !args.length) return console.log(JSON.stringify(await listDevices(), null, 2))
   if (command === 'simulator') return simulator(args)
   checkBuild()
-  if (command === 'run' && args.length === 1) {
+  if (command === 'capture') {
+    const { positionals, values } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { out: { type: 'string' }, seconds: { type: 'string', default: '30' } },
+    })
+    if (positionals.length !== 1 || !values.out) throw Error(usage)
+    return capture(positionals[0], resolve(values.out), Number(values.seconds))
+  }
+  if ((command === 'run' || command === 'sync') && args.length === 1) {
     const dir = resolve(args[0])
-    const file = await record(dir)
+    const file = command === 'sync' ? await sync(dir) : await record(dir)
     console.log(file)
     return render(file, join(dir, 'take'), [])
   }
