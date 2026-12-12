@@ -13,6 +13,17 @@ npm run thumbsim -- render --demo --out run
 
 `run/recording.mp4` と `run/report.json` ができます。デモは既定の握り位置とカメラで再生します。出力が残っている場合は `--out run-2` のように別の名前を指定してください。
 
+## 言語を選ぶ
+
+コマンドの前後に `--lang ja` または `--lang en` を指定できます。`--lang`、環境変数 `THUMBSIM_LANG`、システムの言語設定の順に優先します。システムの言語が日本語のときは日本語、それ以外は英語になります。
+
+```sh
+npm run thumbsim -- --lang ja --help
+THUMBSIM_LANG=en npm run thumbsim -- render --demo --out artifacts/en-demo
+```
+
+CLI のメッセージと、Codex に生成を依頼するシナリオ名・操作名・評価文の言語が切り替わります。既存プロジェクトのテキスト、ファイル名、JSON のキーは変わりません。Web アプリとオフライン再生では、閲覧者の言語設定を使います。
+
 ## 収録したプロジェクトから動画を作る
 
 [「iOS ライブ」](../README.ja.md#ios-ライブ)で収録後、「書き出し」から「プロジェクト」を保存します。画像を内包するプロジェクト JSON は単独で録画に使えます。

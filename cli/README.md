@@ -13,9 +13,20 @@ npm run thumbsim -- render --demo --out run
 
 The demo uses the default grip and camera. It writes `run/recording.mp4` and `run/report.json`. If those files already exist, choose a new output directory such as `--out run-2`.
 
+## Choose a language
+
+Use `--lang en` or `--lang ja` before or after the command. This overrides `THUMBSIM_LANG`, which takes precedence over the system locale. Japanese locales select Japanese. Other locales default to English.
+
+```sh
+npm run thumbsim -- --lang en --help
+THUMBSIM_LANG=ja npm run thumbsim -- render --demo --out artifacts/ja-demo
+```
+
+This setting controls CLI messages and the language requested from Codex for scenario titles, action labels, and reviews. Existing project text, filenames, and JSON keys stay unchanged. The web app and offline replays use the viewer's language settings.
+
 ## Render a recorded project
 
-After recording a session with [Live iOS Simulator](../README.md#live-ios-simulator), choose **Export** (書き出し) → **Project** (プロジェクト). The project JSON includes the images, so you can render it on its own.
+After recording a session with [Live iOS Simulator](../README.md#live-ios-simulator), choose **Export** → **Project**. The project JSON includes the images, so you can render it on its own.
 
 ```sh
 npm run thumbsim -- render project.json --out artifacts/pov --view pov --fps 30
@@ -106,7 +117,7 @@ npm run thumbsim -- render scenario.json --screens ./screens --out trial \
 
 ## Plan and review with Astra
 
-The `plan`, `review`, and `evaluate` commands send images to Codex. Use only material you can share. Sign in to the Codex CLI and choose a model that accepts images. The default is `gpt-6.3-astra`. Set `THUMBSIM_MODEL` to use another model available to your account. The CLI currently requests Japanese scenario titles, action labels, and review text.
+The `plan`, `review`, and `evaluate` commands send images to Codex. Use only material you can share. Sign in to the Codex CLI and choose a model that accepts images. The default is `gpt-6.3-astra`. Set `THUMBSIM_MODEL` to use another model available to your account.
 
 ```sh
 npm run thumbsim -- plan ./screens --task 'Choose a photo' --out draft.json
