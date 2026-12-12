@@ -63,6 +63,7 @@
   font: 11px var(--mono);
   color: var(--dim);
   margin-left: auto;
+  overflow-wrap: anywhere;
 }
 .connected {
   color: #0a8060;
@@ -171,6 +172,7 @@
   border: 1px dashed #b6adde;
   background: #fcfbff;
   color: var(--accent);
+  white-space: normal;
 }
 .pick:hover,
 .shot:hover {

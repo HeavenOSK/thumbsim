@@ -12,8 +12,9 @@ test('review, switch, append and restore generated scenarios', { timeout: 40000 
     return chromium.launch({ channel: 'chrome' })
   })
   t.after(() => b.close())
-  const p = await b.newPage({ viewport: { width: 1200, height: 800 } })
+  const p = await b.newPage({ locale: 'ja-JP', viewport: { width: 1200, height: 800 } })
   p.setDefaultTimeout(8000)
+  const languages = new Set()
   const requests = [],
     errors = []
   p.on('pageerror', (e) => errors.push(e.message))
@@ -21,11 +22,13 @@ test('review, switch, append and restore generated scenarios', { timeout: 40000 
     const req = route.request(),
       path = new URL(req.url()).pathname
     if (path === '/') return route.fulfill({ path: resolve(import.meta.dirname, '../dist/Thumbsim.html') })
+    languages.add(path + '/' + req.headers()['accept-language'])
     if (path === '/api/codex/status') return route.fulfill({ json: { available: true, model: 'test' } })
     if (path !== '/api/codex/plan') return route.abort()
     const { task, images } = req.postDataJSON()
     requests.push({ task, names: Object.keys(images), header: req.headers()['x-thumbsim'] })
     if (task === 'エラー') return route.fulfill({ status: 502, json: { error: '操作不明' } })
+    if (task === 'Try again') return route.fulfill({ status: 502, json: {} })
     const [screen] = Object.keys(images)
     return route.fulfill({
       json: {
@@ -83,18 +86,26 @@ test('review, switch, append and restore generated scenarios', { timeout: 40000 
   assert.equal(combined.otherScenarios[0].steps[0].label, '編集した操作')
   await p.reload()
   await p.locator('[title="読み込む"]').click()
-  await p
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'project.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(combined)),
-    })
+  await p.locator('input[type=file]').setInputFiles({
+    name: 'project.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(combined)),
+  })
   await chooser.selectOption({ label: '生成シナリオ' })
   await p.locator('.step-name', { hasText: '編集した操作' }).waitFor()
   await p.setViewportSize({ width: 360, height: 800 })
   await click('Codex で追加')
   assert.ok(await p.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth))
   await click('キャンセル')
+  assert.deepEqual([...languages], ['/api/codex/status/ja', '/api/codex/plan/ja'])
+  languages.clear()
+  await p.goto('http://127.0.0.1:4141/?lang=en')
+  await p.locator('.codex-add').click()
+  await p.getByLabel('What would you like to try?').fill('Try again')
+  await click('Generate scenario')
+  await p.getByRole('alert').filter({ hasText: 'Could not generate a scenario.' }).waitFor()
+  assert.deepEqual([...languages], ['/api/codex/status/en', '/api/codex/plan/en'])
+  assert.ok(await p.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await click('Cancel')
   assert.deepEqual(errors, [])
 })

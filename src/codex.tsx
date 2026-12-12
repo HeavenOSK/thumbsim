@@ -4,6 +4,7 @@ import { Editor, Modal } from './dialogs'
 import { parseScenario, type Images } from './scenario'
 import { readImage, type Project } from './workbench'
 import { decodeImages } from './player'
+import { language, t } from './i18n'
 import type { Setup } from './reach'
 import './codex.css'
 
@@ -33,7 +34,11 @@ export function CodexDialog({ project, setup, close, apply }: Props) {
   useEffect(() => {
     if (offline) return
     const controller = new AbortController()
-    fetch('/api/codex/status', { signal: controller.signal, cache: 'no-store' })
+    fetch('/api/codex/status', {
+      signal: controller.signal,
+      cache: 'no-store',
+      headers: { 'Accept-Language': language() },
+    })
       .then(async (res) => {
         if (!res.ok) throw Error()
         const data = await res.json()
@@ -42,7 +47,12 @@ export function CodexDialog({ project, setup, close, apply }: Props) {
       })
       .catch(() => {
         if (!controller.signal.aborted)
-          warn('ローカルサーバーに接続できません。Thumbsim を起動し直してください。')
+          warn(
+            t(
+              'ローカルサーバーに接続できません。Thumbsim を起動し直してください。',
+              'Could not connect to the local server. Restart Thumbsim.',
+            ),
+          )
       })
     return () => {
       controller.abort()
@@ -55,10 +65,11 @@ export function CodexDialog({ project, setup, close, apply }: Props) {
     warn('')
     setReading(true)
     try {
-      if (files.length > 20) throw Error('一度に追加できる画像は20枚までです。')
+      if (files.length > 20)
+        throw Error(t('一度に追加できる画像は20枚までです。', 'Add up to 20 images at a time.'))
       const added: Images = {}
       const names: string[] = []
-      for (const file of files.sort((a, b) => a.name.localeCompare(b.name, 'ja', { numeric: true }))) {
+      for (const file of files.sort((a, b) => a.name.localeCompare(b.name, language(), { numeric: true }))) {
         const [base, url] = await readImage(file)
         let name = base,
           n = 1
@@ -71,11 +82,17 @@ export function CodexDialog({ project, setup, close, apply }: Props) {
       // On first import, deselect the demo so it won't be sent with the new files.
       const existing = selection.filter((n) => !Object.hasOwn(project.images, n))
       const next = Array.from(new Set([...existing, ...names]))
-      if (next.length > 20) throw Error('画像は20枚まで選べます。先に不要な画像の選択を解除してください。')
+      if (next.length > 20)
+        throw Error(
+          t(
+            '画像は20枚まで選べます。先に不要な画像の選択を解除してください。',
+            'Select up to 20 images. Deselect some images first.',
+          ),
+        )
       setImages({ ...images, ...added })
       select(next)
     } catch (e) {
-      warn(e instanceof Error ? e.message : '画像を読み込めません。')
+      warn(e instanceof Error ? e.message : t('画像を読み込めません。', 'Could not load the images.'))
     } finally {
       setReading(false)
     }
@@ -91,21 +108,26 @@ export function CodexDialog({ project, setup, close, apply }: Props) {
       const chosen = Object.fromEntries(selection.map((n) => [n, images[n]]))
       const res = await fetch('/api/codex/plan', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Thumbsim': '1' },
+        headers: { 'Content-Type': 'application/json', 'X-Thumbsim': '1', 'Accept-Language': language() },
         body: JSON.stringify({ task: task.trim(), images: chosen }),
         signal: controller.signal,
       })
       const result = await res.json()
-      if (!res.ok) throw Error(result.error || '生成できませんでした。')
+      if (!res.ok) throw Error(result.error || t('生成できませんでした。', 'Could not generate a scenario.'))
       const scenario = parseScenario(result, chosen)
       if (append && scenario.steps.length + count > 100)
-        throw Error('既存の手順と合わせて100件を超えます。新規シナリオとして生成してください。')
+        throw Error(
+          t(
+            '既存の手順と合わせて100件を超えます。新規シナリオとして生成してください。',
+            'Appending these steps would exceed the 100-step limit. Generate a new scenario instead.',
+          ),
+        )
       if (!controller.signal.aborted) preview({ scenario, images: { ...project.images, ...chosen } })
     } catch (e) {
       if (!controller.signal.aborted)
         warn(
           e instanceof TypeError || e instanceof SyntaxError
-            ? 'ローカルサーバーとの接続を確認してください。'
+            ? t('ローカルサーバーとの接続を確認してください。', 'Check your connection to the local server.')
             : String(e instanceof Error ? e.message : e),
         )
     } finally {
@@ -151,16 +173,22 @@ export function CodexDialog({ project, setup, close, apply }: Props) {
   }
 
   return (
-    <Modal title="Codex でシナリオを追加" onClose={close} wide={!offline}>
+    <Modal title={t('Codex でシナリオを追加', 'Add a scenario with Codex')} onClose={close} wide={!offline}>
       {offline ? (
         <div className="dialog-content">
           <p>
-            Codex CLI との連携にはローカルサーバーが必要です。単体 HTML
-            で編集中の内容は「書き出し」からプロジェクトとして保存してください。
+            {t(
+              'Codex CLI との連携にはローカルサーバーが必要です。単体 HTML で編集中の内容は「書き出し」からプロジェクトとして保存してください。',
+              'The Codex CLI requires the local server. Save your work in this standalone file by choosing Export → Project.',
+            )}
           </p>
           <p className="help">
-            Thumbsim のフォルダで <code>npm start</code> を実行し、表示された URL
-            でプロジェクトを開いてください。
+            {t('Thumbsim のフォルダで ', 'From the Thumbsim folder, run ')}
+            <code>npm start</code>
+            {t(
+              ' を実行し、表示された URL でプロジェクトを開いてください。',
+              ' and open the printed URL. Import your saved project there.',
+            )}
           </p>
         </div>
       ) : (
@@ -179,21 +207,29 @@ export function CodexDialog({ project, setup, close, apply }: Props) {
               <span>Codex CLI</span>
               {status?.available ? (
                 <>
-                  <span className="connected">利用可能</span>
+                  <span className="connected">{t('利用可能', 'Available')}</span>
                   <code>{status.model}</code>
                 </>
               ) : (
-                <span>{status ? '未検出' : error ? '未接続' : '接続を確認中…'}</span>
+                <span>
+                  {status
+                    ? t('未検出', 'Not found')
+                    : error
+                      ? t('未接続', 'Disconnected')
+                      : t('接続を確認中…', 'Checking connection…')}
+                </span>
               )}
             </div>
             {status && !status.available && (
               <p className="error">
-                Codex CLI が見つかりません。ターミナルで codex --version
-                を確認し、サーバーを再起動してください。
+                {t(
+                  'Codex CLI が見つかりません。ターミナルで codex --version を確認し、サーバーを再起動してください。',
+                  'Codex CLI was not found. Run codex --version in a terminal, then restart the server.',
+                )}
               </p>
             )}
             <fieldset disabled={pending || reading}>
-              <label htmlFor="task">どんな操作を試しますか？</label>
+              <label htmlFor="task">{t('どんな操作を試しますか？', 'What would you like to try?')}</label>
               <textarea
                 id="task"
                 rows={3}
@@ -205,23 +241,30 @@ export function CodexDialog({ project, setup, close, apply }: Props) {
                     void generate()
                 }}
                 onChange={(e) => describe(e.target.value)}
-                placeholder="例）曲を再生してお気に入りに追加し、再生位置を先頭近くまで戻す"
+                placeholder={t(
+                  '例）曲を再生してお気に入りに追加し、再生位置を先頭近くまで戻す',
+                  'Play a track, add it to favorites, then seek back near the beginning.',
+                )}
               />
               <div className="row screen-label">
                 <strong>
-                  送信する画面 <small>{selection.length} / 20</small>
+                  {t('送信する画面', 'Screens to send')} <small>{selection.length} / 20</small>
                 </strong>
                 <button
                   className="text-btn"
                   onClick={() => select(selection.length ? [] : screens.slice(0, 20))}
                 >
-                  {selection.length ? '選択を解除' : screens.length > 20 ? '先頭20枚を選択' : 'すべて選択'}
+                  {selection.length
+                    ? t('選択を解除', 'Deselect all')
+                    : screens.length > 20
+                      ? t('先頭20枚を選択', 'Select first 20')
+                      : t('すべて選択', 'Select all')}
                 </button>
               </div>
               <div className="screens">
                 <button className="pick" onClick={() => picker.current?.click()}>
                   <ImagePlus />
-                  画像を追加
+                  {t('画像を追加', 'Add images')}
                 </button>
                 <input
                   ref={picker}
@@ -261,7 +304,8 @@ export function CodexDialog({ project, setup, close, apply }: Props) {
                   className={!append ? 'selected' : ''}
                   onClick={() => mode(false)}
                 >
-                  {!append && <Check />}新しいシナリオ
+                  {!append && <Check />}
+                  {t('新しいシナリオ', 'New scenario')}
                 </button>
                 <button
                   aria-pressed={append}
@@ -269,15 +313,25 @@ export function CodexDialog({ project, setup, close, apply }: Props) {
                   disabled={count >= 100}
                   onClick={() => mode(true)}
                 >
-                  {append && <Check />}今の末尾に追加
+                  {append && <Check />}
+                  {t('今の末尾に追加', 'Append to current')}
                 </button>
               </div>
             </fieldset>
             <p className="help">
               {append
-                ? '生成した操作を現在の ' + count + ' 件の後に追加します。'
-                : '現在のシナリオは残り、あとで切り替えられます。'}
-              選択した画像と入力文を Codex に送信します。追加前に操作位置を調整できます。
+                ? t(
+                    `生成した操作を現在の ${count} 件の後に追加します。`,
+                    `The new steps will follow step ${count}. `,
+                  )
+                : t(
+                    '現在のシナリオは残り、あとで切り替えられます。',
+                    'You can switch back to the current scenario later. ',
+                  )}
+              {t(
+                '選択した画像と入力文を Codex に送信します。追加前に操作位置を調整できます。',
+                'Codex will receive the selected images and your prompt. You can adjust the targets before adding the steps.',
+              )}
             </p>
             {error && (
               <p className="error" role="alert">
@@ -290,16 +344,16 @@ export function CodexDialog({ project, setup, close, apply }: Props) {
               <>
                 <span className="waiting" role="status">
                   <LoaderCircle />
-                  操作手順を生成中…
+                  {t('操作手順を生成中…', 'Generating steps…')}
                 </span>
                 <button className="minor" onClick={() => request.current?.abort()}>
-                  生成を中止
+                  {t('生成を中止', 'Stop generation')}
                 </button>
               </>
             ) : (
               <>
                 <button className="minor" onClick={close}>
-                  キャンセル
+                  {t('キャンセル', 'Cancel')}
                 </button>
                 <button
                   className="primary"
@@ -307,7 +361,7 @@ export function CodexDialog({ project, setup, close, apply }: Props) {
                   onClick={generate}
                 >
                   <Sparkles />
-                  シナリオを生成
+                  {t('シナリオを生成', 'Generate scenario')}
                 </button>
               </>
             )}
