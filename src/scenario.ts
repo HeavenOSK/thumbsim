@@ -157,15 +157,60 @@ export function matrix(s: Scenario, grip: number) {
     ),
   )
 }
+// Straight-line distances between intended screen points. No home position,
+// extra motion above the screen, or return after the last action is assumed.
+function plannedTravel(results: ReturnType<typeof evaluate>, device: Setup['device']) {
+  const { screenW, screenH } = devices[device]
+  const distance = (a: Point, b: Point) => Math.hypot((b.x - a.x) * screenW, (b.y - a.y) * screenH)
+  const steps = []
+  let betweenMm = 0
+  let dragMm = 0
+  let previous: Point | undefined
+  let longestHop: { fromStep: number; toStep: number; mm: number } | null = null
+  let firstUnreachableStep: number | null = null
+  const reachablePrefix = { stepCount: 0, plannedMm: 0 }
+
+  for (const { index, path, status } of results) {
+    const hop = previous ? distance(previous, path[0]) : 0
+    if (previous && (!longestHop || hop > longestHop.mm)) {
+      longestHop = { fromStep: index - 1, toStep: index, mm: hop }
+    }
+    let drag = 0
+    for (let i = 1; i < path.length; i++) drag += distance(path[i - 1], path[i])
+    previous = path[path.length - 1]
+    betweenMm += hop
+    dragMm += drag
+    steps.push({ index, betweenMm: hop, dragMm: drag, plannedMm: hop + drag })
+
+    // A partially reachable gesture is not a completed step.
+    if (status === 'outside') firstUnreachableStep ??= index
+    if (firstUnreachableStep === null) {
+      reachablePrefix.stepCount = index
+      reachablePrefix.plannedMm = betweenMm + dragMm
+    }
+  }
+  return {
+    plannedMm: betweenMm + dragMm,
+    betweenMm,
+    dragMm,
+    steps,
+    longestHop,
+    reachablePrefix,
+    firstUnreachableStep,
+  }
+}
+
 export function report(s: Scenario, setup: Setup) {
+  const steps = evaluate(s, setup)
   return {
     version: 1,
     title: s.title,
     setup,
-    steps: evaluate(s, setup),
+    steps,
+    travel: plannedTravel(steps, setup.device),
     matrix: matrix(s, setup.grip),
     notes:
-      'Fixed-grip model, mm. Negative margin = outside. 16 mm easy inset is heuristic. Each step is tested independently. Not user study results.',
+      'Fixed-grip model, mm. Negative margin = outside. 16 mm easy inset is heuristic. Each step is tested independently. Travel uses planned 2D screen paths, including unreachable targets. The reachable prefix stops before the first unreachable step. Not user study results.',
   }
 }
 // Hold the observed result for a second after the thumb returns to rest.
