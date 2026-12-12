@@ -1,35 +1,39 @@
-# 評価の問いと指標の例
+# Review questions and measures
 
-目的に合う例だけ選ぶ。依頼に別の仮説があればそちらを優先する。数値を使う場合も、どの操作で何が起きたかを先に述べる。
+Choose the examples that fit the user's question. Give the user's own hypothesis priority. Start with the action and what happened, then use numbers to explain the finding.
 
-## ユーザーと決める問い
+## Choose a question
 
-- **効率**　再生から曲送りまでに、何回押し、どれだけ移動するか。操作数、総移動距離、最も離れた2操作、同じ場所への往復を見る。距離が短くても途中で届かない案は未完了として扱う。
-- **繰り返しの負担**　再生とお気に入りを何度も行き来する場合、長い移動や境界付近への伸ばしがどこに集中するか。移動量と到達余裕を並べて示す。筋力や疲労は推定しない。
-- **頻度に応じた優先度**　日常の操作か初回だけか。ユーザーの申告や利用記録があれば、発生回数と、失敗した場合にやり直せるかを添える。例えば1日10回行う独立した手順の計画距離が1回50 mmなら、手順内の移動は計500 mm/日。仮定ならその旨を明記し、頻度不明なら重みを作らない。
-- **操作結果の見え方**　押している間と離れた後に、ハートの色や経過時間の変化を確認できるか。次の操作を始める前に結果が見えるか。画面全体の遮蔽率だけで個別の表示が隠れたと判断しない。
-- **持ち替えの可能性**　どの操作で、どの手・握り・端末の組み合わせが範囲外になるか。握り位置だけを変えて再生し、別の操作が届きにくくならないかも調べる。実際に持ち替えた回数や落下リスクは測れない。
-- **改善前後の比較**　同じタスク、開始状態、完了条件、端末、手、握り、視点をそろえる。変更前後の完了可否と、関心のある指標の差を示す。各案のレイアウトは個別に収録する。短縮した移動と新たな遮蔽のように、他の観点で生じた問題も具体的に伝える。
+- **Efficiency.** How many actions and how much travel does it take to go from playing a track to skipping it? Look for long moves and repeated trips between controls. Mark the task incomplete if a target is unreachable, even when the planned route is short.
+- **Repeated reaches.** When moving between Play and Favorite repeatedly, where do long moves or reaches near the boundary cluster? Report travel alongside reach margin. Neither measures muscle effort or fatigue.
+- **Frequency and impact.** Does the issue occur during setup or every day? Use reported frequency or usage data and explain how easily someone can recover. For example, ten independent runs of a 50 mm task add up to 500 mm of planned travel per day within those runs. Label assumptions and avoid assigning weights when frequency is unknown.
+- **Visible feedback.** Can the user see the heart change color or the elapsed time update during contact, after release, and before the next action? Inspect the specific indicator. Whole-screen occlusion alone cannot establish whether it was hidden.
+- **Possible grip changes.** Which action falls outside reach for which combination of hand, grip, and phone? Change just the grip height and check whether other actions become harder to reach. The model cannot measure actual grip changes or the risk of dropping the phone.
+- **Before and after.** Record each layout separately. Hold the task, start state, success criteria, device, hand, span, grip, and camera constant. Report completion and the change in the selected measures. Mention trade-offs, such as shorter travel that hides a progress indicator.
 
-## report.json の読み方
+## Read the report
 
-`travel` は選択端末の画面寸法で計算した、画面平面上の予定距離（mm）。最初の位置までの移動、宙に浮いた指の軌跡、最後に指を戻す距離は含まない。単独タップの距離は 0 mm。押しやすさを保証する値ではない。
+In `report.json`, `travel` describes the planned path on the selected phone's screen in millimeters. It excludes the initial approach, movement above the screen, and the final return to rest. A single tap has 0 mm of travel even if it is difficult to reach.
 
-- `plannedMm` は前の終点から次の始点までの直線距離の合計 `betweenMm` と、ドラッグ経路の合計 `dragMm` を足した値。`steps` は各手順の内訳。`longestHop` は操作間の最大移動とその手順番号（1始まり）。操作が1つなら null。
-- `firstUnreachableStep` が null でなければ、その番号の操作は範囲外。全計画にはその先も含むので、直前まで連続して届く手順数と距離を `reachablePrefix.stepCount` と `reachablePrefix.plannedMm` で併記する。静止画を使った独立試行の結果とは区別する。
-- `matrix` は端末3種 × 左右 × 親指と人差し指の開き幅5種の固定握りモデル。余裕が負なら範囲外、0以上16 mm未満は仮の境界帯。条件数を人口比に換算しない。端末変更は同じ画面の拡縮。各条件での距離は条件を指定して再描画したレポートを読む。
+- `travel.plannedMm` sums the straight lines from each action's endpoint to the next start (`betweenMm`) and the drag paths (`dragMm`). See `travel.steps` for the breakdown. `travel.longestHop` identifies the longest move between actions and the two one-based step numbers. It is null for a single action.
+- `travel.firstUnreachableStep` identifies the first target outside reach, or is null if all targets are reachable. The full plan includes actions beyond that step. Also report `travel.reachablePrefix.stepCount` and `travel.reachablePrefix.plannedMm` for the consecutive actions completed before it. Screenshot scenarios test individual steps independently.
+- `matrix` combines three phones, both hands, and five thumb-to-index spans at a fixed grip height. A negative margin is outside reach. The range from 0 to just under 16 mm is a provisional boundary band. These test cases do not represent population shares. Switching devices scales the same layout. Render each setup separately to get its travel report.
 
-例として Drift の「再生 → お気に入り → 再生バーの70% → 曲送り」を標準端末で試すと、4タップの計画距離は約63.9 mm。そのうち再生からお気に入りまでが約33.7 mm。改善候補はその2点だが、実際に続けて使う頻度や左手でハートに届くかによって優先度は変わる。数値は例の座標に限る。
+For the [Drift example](cua-driver.md#record-a-known-sequence), playing a track, adding it to favorites, seeking to 70%, and skipping it takes four taps and about 63.9 mm of planned travel on the standard phone. The move from Play to Favorite accounts for about 33.7 mm. Consider how often the two actions occur together and whether the left thumb can reach the heart before prioritizing a change. These distances apply only to the example coordinates.
 
-## 動きの確認
+## Inspect motion
 
-タイムラインの各コマの時刻は `firstMs + ページ内の通し番号（0始まり）× intervalMs`。末尾の空白を除く。例えば指を離す瞬間や短い通知は、次のように区間を絞って全コマを確認する。例は Skill の 20 fps 動画の 0.60〜1.35 秒、左上から50 ms間隔で16枚。必要な区間に合わせて変更する。
+For each timeline sheet, compute a frame's time as `firstMs + index * intervalMs`, with a zero-based index on that page. Ignore empty cells after `count`. For a brief notification or the moment of release, inspect every frame in a short interval. The following command extracts frames 12–27 from the skill's 20 fps video, covering 0.60–1.35 seconds at 50 ms intervals. Adjust the range for the event.
 
 ```sh
 ffmpeg -nostdin -n -v error -i recording.mp4 \
   -vf "select='between(n,12,27)',scale=360:-2,tile=4x4" -frames:v 1 detail.jpg
 ```
 
-動画のみで確認用画像がなければ `ffmpeg -nostdin -n -v error -i recording.mp4 -vf 'fps=4,scale=360:-2,tile=4x4' flow-%03d.jpg` などで抽出する。入力動画のフレームレートと長さを確認する。サンプリングで見逃しうる表示は未確認とする。
+If only a video is available, check its frame rate and duration. To make overview sheets, run the following command in a fresh output directory with the correct input path.
 
-画面録画、前後画像からの再構成、3Dモデルでの予測を区別する。ツールの送信や確認の待ち時間を、人の操作速度・迷い・アプリの反応時間と解釈しない。例えば「9.10 秒にハートが親指で隠れ、9.60 秒には緑のハートが見える」と、確認した動画内の時刻を根拠にする。
+```sh
+ffmpeg -nostdin -n -v error -i recording.mp4 -vf 'fps=4,scale=360:-2,tile=4x4' flow-%03d.jpg
+```
+
+Distinguish device footage, reconstructions from stills, and 3D predictions. Tool dispatch and inspection delays cannot establish human speed, hesitation, or app latency. Cite what you could see, for example, “The thumb covers the heart at 9.10 seconds. The green heart is visible at 9.60 seconds.” Leave anything that may have occurred between samples unverified.

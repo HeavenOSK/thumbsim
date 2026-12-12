@@ -20,8 +20,7 @@ thumbsim render PROJECT.json --out DIR [--side left|right --span MM --device min
 const fps = 20
 
 function checkBuild() {
-  if (!existsSync(join(root, 'dist', 'Thumbsim.html')))
-    throw Error('Thumbsim のルートで npm ci と npm run build を実行してください。' + root)
+  if (!existsSync(join(root, 'dist', 'Thumbsim.html'))) throw Error('Run npm ci and npm run build in ' + root)
 }
 
 async function render(input, out, args) {

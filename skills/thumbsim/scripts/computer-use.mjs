@@ -12,7 +12,7 @@ const load = async (path) => JSON.parse(await readFile(path, 'utf8'))
 
 export async function capture(udid, dir, seconds = 30) {
   if (!Number.isInteger(seconds) || seconds < 2 || seconds > 30)
-    throw Error('収録時間は2〜30秒の整数にしてください')
+    throw Error('Specify a whole number of seconds from 2 to 30')
   await mkdir(join(dir, '..'), { recursive: true })
   await mkdir(dir, { mode: 0o700 })
   const film = await startFilm(udid)
@@ -40,7 +40,7 @@ export function synchronize({ startAt, durationMs, frames }, { title, taps, tail
     !Array.isArray(frames) ||
     !frames.length
   )
-    throw Error('収録データを確認してください')
+    throw Error('Check the start time, duration, and frames in capture.json')
   if (
     typeof title !== 'string' ||
     !title.trim() ||
@@ -51,7 +51,7 @@ export function synchronize({ startAt, durationMs, frames }, { title, taps, tail
     tailMs < 0 ||
     tailMs > 30000
   )
-    throw Error('タイトル、1〜12件のタップ、末尾の長さを確認してください')
+    throw Error('Provide a title, 1–12 taps, and an optional tailMs from 0 to 30000')
   const events = taps.map(({ at, ackAt, x, y, label }, i) => {
     if (
       !Number.isSafeInteger(at) ||
@@ -61,7 +61,7 @@ export function synchronize({ startAt, durationMs, frames }, { title, taps, tail
       ackAt > startAt + durationMs
     )
       throw Error(
-        `操作 ${i + 1} の送信時刻が収録範囲外です。端末へ再送せず、時計と収録区間を確認してください`,
+        `Tap ${i + 1} has invalid timestamps. Check the host clock and recording interval. Do not resend the tap.`,
       )
     if (
       typeof label !== 'string' ||
@@ -69,7 +69,7 @@ export function synchronize({ startAt, durationMs, frames }, { title, taps, tail
       label.length > 120 ||
       ![x, y].every((v) => Number.isFinite(v) && v >= 0 && v <= 1)
     )
-      throw Error(`操作 ${i + 1} のラベルと画面内の座標を確認してください`)
+      throw Error(`Check the label and screen coordinates for tap ${i + 1}`)
     return { ms: at - startAt, ackMs: ackAt - startAt, x, y, label }
   })
   const last = events.at(-1)

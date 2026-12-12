@@ -1,42 +1,51 @@
 ---
 name: thumbsim
-description: Evaluate a mobile UI with Thumbsim when asked to try a one-handed flow, check thumb reach, travel, efficiency or visual feedback, record taps on iOS Simulator, or compare a recorded project across hands and phones. 「この音楽プレーヤーの片手操作を評価して」「片手で届く？」「親指の総移動距離を比較して」「本人視点の操作動画を評価して」など、スマホの操作性を実際の画面や保存した操作から検証するときに使う。一般的なデザイン批評やアプリの応答速度の測定には使わない。
+description: Evaluate one-handed mobile UI tasks with Thumbsim. Use for thumb reach, travel, visual feedback, first-person video reviews, recording taps in iOS Simulator, or comparing a task across hands and phones. Exclude general design critiques and app latency benchmarks.
 ---
 
 # Thumbsim
 
-依頼の言語で回答する。ユーザーの目的から短い操作シナリオを自分で組み、収録、本人視点での再生、評価まで進める。座標の指定やブラウザの手操作をユーザーに求めない。
+Use the user's language for both the conversation and the review. Turn the goal into a short sequence of actions, find the coordinates yourself, and handle recording and first-person playback without asking the user to operate the browser.
 
-この SKILL.md と同じディレクトリの実行ファイル `scripts/thumbsim` の絶対パスを以下の `TS` とする。依頼元のプロジェクトから実行できる。出力は新規の非公開フォルダに保存し、素材や生成物を Git に含めない。初回にビルドが必要ならリンク先の Thumbsim ルートで `npm ci && npm run build` を実行する。Node.js 22.13 以上、FFmpeg、Chromium または Chrome が必要。
+## Agree on the question
 
-## 何を確かめたいかを先に合わせる
+- If the user has a specific question, briefly state the task, what counts as success, and what you will check. Proceed without asking them to confirm details they already gave. For a recording-only request, deliver the video without a critique.
+- For a broad request like “Evaluate this app,” propose a short task and ask one focused question before operating, recording, or evaluating. For example, “For Drift, I suggest playing a track, adding it to favorites, then skipping to the next track. Should I focus on completing that sequence without changing grip, minimizing travel, or seeing the result of each tap?” Wait for the answer.
+- If the user leaves the choice to you, pick the most relevant task and state your assumptions. Use only the [review questions and measures](references/evaluation.md) that help answer the user's question. Avoid a fixed scorecard or an overall score.
 
-- 「左手で最後まで届くか」「新旧で移動距離が減ったか」のように目的が明確なら、対象操作・完了条件・着目点を一言で共有して進める。指定済みの条件を再確認しない。撮影だけの依頼には評価を追加しない。
-- 「このアプリを評価して」のように曖昧なら、アプリに合う短いシナリオと、おすすめの観点を添えて一度だけ質問する。返答を待ってから操作・収録・評価に進む。例「Drift で再生 → お気に入り → 曲送りを試すなら、持ち替えずに届くかを中心に見ますか？　移動の少なさや、押した結果の見え方も選べます。」
-- 「おまかせ」なら重要そうな操作と観点を選び、仮定を明記する。[評価例と数値の読み方](references/evaluation.md) から目的に合うものだけ使う。ユーザー独自の問いも歓迎する。全項目の採点や一律の総合点は不要。
+## Choose the input
 
-## 入力を選ぶ
+Use the absolute path to `scripts/thumbsim` beside this file as `TS`. Run it from the app's project. Keep recordings and outputs in a new private directory outside version control. Rendering requires Node.js 22.13 or later, FFmpeg, and Chromium or Chrome. If needed, build once with `npm ci && npm run build` in the Thumbsim repository.
 
-- 収録済みの `project.json` やシナリオがあれば「再生と動画評価」へ。端末への再入力は不要。動画だけなら、その映像で確認できる内容に限って評価する。実寸と座標が不明な動画から mm を推測しない。
-- 操作を試す依頼では、対象プロジェクトのテスト画面や起動手順を調べ、iOS Simulator での収録を優先する。起動・インストールには `xcrun simctl` を使う。テストデータを使い、無関係な端末の操作や、未依頼の送信・課金・削除を避ける。
-- 静止画から進める場合は画像と同じ場所に以下の形式で `scenario.json` を書き、再生する。座標は実画像から求め直す。実際の遷移や応答は未確認と記す。
+- **Saved project or scenario** — Go to [playback and review](#playback-and-review). Do not send the actions to the device again.
+- **Video only** — Review what the footage shows. Skip steps that require a project or report. Do not infer millimeters without screen dimensions and coordinates.
+- **Live app** — Check the project's launch instructions and test screens. Prefer recording in iOS Simulator. Use `xcrun simctl` for installation and launch. Work on the selected test device with test data. Avoid unrequested sends, purchases, or deletions.
+- **Screenshots** — Save a `scenario.json` alongside the images and render it. Derive the coordinates from the supplied images. State that actual transitions and responses remain unverified. The following example uses one screenshot.
 
 ```json
-{"version":1,"title":"Drift の再生画面","steps":[{"action":"tap","label":"Afterglow を再生","screen":"player.jpg","x":0.50,"y":0.806}]}
+{
+  "version": 1,
+  "title": "Drift player",
+  "steps": [
+    { "action": "tap", "label": "Play Afterglow", "screen": "player.jpg", "x": 0.5, "y": 0.806 }
+  ]
+}
 ```
 
-## iOS Simulator の収録
+## Record in iOS Simulator
 
-成功の目印を先に決める。Drift なら再生ボタンが一時停止に変わる、ハートが緑になる、曲名とジャケットが変わるなど。縦画面の単発タップを扱う。新規の収録先を `SESSION` とし、画面確認と入力には次のどちらか一方を使う。ユーザー指定を優先し、指定がなければ利用可能な方法を選ぶ。
+Choose an observable success cue for each step. In Drift, Play changes to Pause, the heart turns green, and the title and artwork change when you skip a track. Record individual taps in portrait orientation. Use a new directory path for `SESSION` and include the requested hand, phone, span, and grip in `setup`.
 
-- [Codex Computer Use](references/computer-use.md) で画面を確認しながら操作する。`capture` で端末の映像を収録し、`sync` でタップ記録と合わせる。cua-driver は不要。
-- [cua-driver](references/cua-driver.md) で対象ウィンドウを照合し、既知の手順を `run` で連続収録する。操作ごとに判断する場合は `simulator` で前後の静止画を記録できる。
+Use one method for inspection and input per recording. Honor the user's choice when specified. Otherwise choose an available method.
 
-対象が一意に特定できない場合だけ端末を確認する。送信結果が不明な操作を別の手段で再送しない。エラー時には現在の画面と残っている記録を確認する。
+- [Codex Computer Use](references/computer-use.md) lets you inspect the UI between actions. Use `capture` to record the device and `sync` to align the video with the tap log. This path works without cua-driver.
+- [cua-driver](references/cua-driver.md) checks the target window before each tap. Use `run` for a known sequence or `simulator` for before-and-after images when the next action depends on the result.
 
-## 再生と動画評価
+Ask which device to use only if you cannot identify it uniquely. On error, inspect the current screen and saved evidence. Never resend a tap of uncertain delivery through either method.
 
-1. 依頼の条件を収録時の `setup` に反映し、`take/report.json` の `setup` と照合する。一致すれば `take/` の動画を使う。未生成の動画や別条件には `"$TS" render "$PROJECT" --out "$NEW_DIR"` を使う。左手だけを指定されたら `--side left` のみ追加し、端末・開き幅・握り高さを保つ。動画だけの場合は下記のうち確認できるものに絞る。
-2. 本人視点の `recording.mp4` を最初から最後まで確認する。セッション内で直接映像を扱えなければ、`evidence.json` の `timeline.sheets` を全ページ順に開いて動きを追う。左上から行順に `count` 枚、各ページの先頭は `firstMs`、間隔は `intervalMs`（通常250 ms）。短い変化や曖昧な箇所は[該当区間を細かく確認](references/evaluation.md)する。
-3. 各操作の `before`・`target`・`end` の画像も開き、指が重なる瞬間、離れた後の表示、次の操作に必要な情報を確認する。`original` があれば収録元の結果と照合する。`targetMs` は動画のサンプル時刻。`blockedByStep` 以降の停止は固定した握りでの予測。端末上の成否やアプリの応答速度と区別する。
-4. [評価例](references/evaluation.md) を参考に、合意した問いへの結論、条件、映像の確認方法と時刻、観察・推定・未確認事項、改善案と再検証方法を `review.md` にまとめる。観察できなかった変化は断定しない。このチャット内で評価し、別の Codex 実行や外部への素材転送は行わない。要点を返し、動画・レビューと、あれば `replay.html` をリンクする。
+## Playback and review
+
+1. Compare `setup` in `take/report.json` with the requested conditions. Reuse the video in `take/` if they match. To render a new video or change conditions, run `"$TS" render "$PROJECT" --out "$NEW_DIR"` with a fresh output path. If only the hand changes, add just `--side left` or `--side right` to preserve the other settings.
+2. Inspect the entire first-person `recording.mp4`. If the current session cannot view the video directly, open every page in `evidence.json` under `timeline.sheets` in order. Read each page left to right, top to bottom for `count` frames, starting at `firstMs` and advancing by `intervalMs` (usually 250 ms). [Inspect brief or unclear changes frame by frame](references/evaluation.md#inspect-motion).
+3. Open the available `before`, `target`, and `end` images for each action. Check what the thumb covers, what remains visible after release, and whether the next action is clear. Compare with `original` when available. The video sample time is `targetMs`. A freeze from `blockedByStep` onward is a fixed-grip prediction. Verify the app's actual outcome separately and avoid inferring latency.
+4. Write `review.md` in the output directory. Answer the agreed question, identify the setup and how you inspected the footage, and cite timestamps. Separate observations, model predictions, and unknowns. Suggest a change and how to test it. Keep the review in this chat without launching another Codex process or transferring materials elsewhere. Return a short summary and links to the video, review, and `replay.html` when available.
