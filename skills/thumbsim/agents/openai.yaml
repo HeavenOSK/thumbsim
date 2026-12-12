@@ -1,4 +1,4 @@
 interface:
   display_name: "Thumbsim"
-  short_description: "iOSアプリの片手操作を録画し、親指の届きやすさと画面の見え方を評価"
-  default_prompt: "$thumbsim で、Drift の再生、お気に入り追加、曲送りを片手で試して評価して。"
+  short_description: "片手操作を録画し、親指の届きやすさや移動距離、操作結果の見え方を評価"
+  default_prompt: "$thumbsim で Drift の再生、お気に入り追加、曲送りを左手で試して。総移動距離と、押した結果が見えるかを動画で確認して。"

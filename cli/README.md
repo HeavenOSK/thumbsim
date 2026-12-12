@@ -22,9 +22,13 @@ npm run thumbsim -- render project.json --out artifacts/small-left --side left -
 
 選択中のシナリオから `recording.mp4`、`report.json`、オフラインで開ける `replay.html` を作ります。端末・手・視点は保存した設定を引き継ぎ、指定した項目だけ上書きします。映像を再生しても端末には再送信されません。
 
+`report.json` の `travel` には選択した端末上の計画距離（mm）、操作間で最長の区間、最初の範囲外操作とその手前までの距離が入ります。[各指標の意味と評価例](../skills/thumbsim/references/evaluation.md) を参照してください。
+
 各タップの `recording` に、ステップ内の接触開始・終了時刻（`contactMs`、`releaseMs`）、長さ（`durationMs`）、表示フレーム列（`frames` の `ms` と `screen`）が入ります。通常のタップとドラッグ、`afterScreen` による2枚の静止画の切り替えも引き続き使えます。
 
 ## iOS Simulator でタップを記録
+
+この節は CLI の `simulator` コマンドを使う手順です。Codex チャットからは [Computer Use と端末録画を同期する方法](../skills/thumbsim/references/computer-use.md) も選べます。
 
 macOS で Xcode、FFmpeg、起動済みの `cua-driver` が必要です。Device Hub のコンパクトウィンドウで確認しています。テスト用アプリを開いて、ほかの端末と異なる名前のウィンドウを1つ表示します。デバイス一覧で UDID を選び、最初のコマンドではウィンドウを確認します。
 
