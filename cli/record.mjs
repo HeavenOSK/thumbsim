@@ -18,6 +18,22 @@ function rectangle(box, width, height) {
   return coordinates(box.join(','), '0,0', width, height).crop
 }
 
+export function recordingOptions(setup) {
+  const { device, side, grip, span } = { ...initial, ...setup }
+  if (
+    !['mini', 'standard', 'max'].includes(device) ||
+    !['left', 'right'].includes(side) ||
+    !Number.isInteger(grip) ||
+    grip < 50 ||
+    grip > 105 ||
+    !Number.isInteger(span) ||
+    span < 161 ||
+    span > 220
+  )
+    throw Error('端末または握りの指定が不正です')
+  return { device, side, grip, span, view: 'pov' }
+}
+
 export function prepare({ title, viewport, anchor, steps, setup = {} }, { width, height }) {
   if (
     typeof title !== 'string' ||
@@ -33,19 +49,7 @@ export function prepare({ title, viewport, anchor, steps, setup = {} }, { width,
   const [x0, y0, a, b] = anchor
   if (w >= h || x0 < l || y0 < t || x0 + a > l + w || y0 + b > t + h)
     throw Error('縦画面の中に照合箇所を指定してください')
-  const options = { ...initial, ...setup, view: 'pov' }
-  const { device, side, grip, span } = options
-  if (
-    !['mini', 'standard', 'max'].includes(device) ||
-    !['left', 'right'].includes(side) ||
-    !Number.isInteger(grip) ||
-    grip < 50 ||
-    grip > 105 ||
-    !Number.isInteger(span) ||
-    span < 161 ||
-    span > 220
-  )
-    throw Error('端末または握りの指定が不正です')
+  const options = recordingOptions(setup)
   let total = 0
   const actions = steps.map(({ label, x, y, waitMs = 1200, action = 'tap' }, i) => {
     if (

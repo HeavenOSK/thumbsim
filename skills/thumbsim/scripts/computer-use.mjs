@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { startFilm } from '../../../cli/device-film.mjs'
 import { buildTrace } from '../../../src/trace.ts'
-import { initial } from '../../../src/scenario.ts'
+import { recordingOptions } from '../../../cli/record.mjs'
 
 const save = (path, data) => writeFile(path, JSON.stringify(data), { flag: 'wx', mode: 0o600 })
 const load = async (path) => JSON.parse(await readFile(path, 'utf8'))
@@ -32,7 +32,7 @@ export async function capture(udid, dir, seconds = 30) {
 
 // Times bracket dispatch through the tool, not the physical touch interval.
 // Leave the original capture untouched if a timestamp needs correcting.
-export function synchronize({ startAt, durationMs, frames }, { title, taps, tailMs = 1500 }) {
+export function synchronize({ startAt, durationMs, frames }, { title, taps, tailMs = 1500, setup }) {
   if (
     !Number.isSafeInteger(startAt) ||
     !Number.isSafeInteger(durationMs) ||
@@ -74,7 +74,7 @@ export function synchronize({ startAt, durationMs, frames }, { title, taps, tail
   })
   const last = events.at(-1)
   const stopMs = Math.min(durationMs, Math.max(last.ms + 120, last.ackMs + tailMs))
-  return { ...buildTrace(title, frames, events, stopMs), options: { ...initial, view: 'pov' } }
+  return { ...buildTrace(title, frames, events, stopMs), options: recordingOptions(setup) }
 }
 
 export async function sync(dir) {

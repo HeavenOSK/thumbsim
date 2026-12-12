@@ -28,6 +28,12 @@ test('align Computer Use wall-clock dispatch with the device clock; retain resul
   assert.equal(clipped.scenario.steps[1].recording.durationMs, 20000 - 4600)
 })
 
+test('sync uses the requested hand without changing unspecified grip or screen dimensions', () => {
+  const { options } = synchronize(capture, { ...log, setup: { side: 'left' } })
+  assert.deepEqual(options, { device: 'standard', side: 'left', span: 190, grip: 75, view: 'pov' })
+  assert.throws(() => synchronize(capture, { ...log, setup: { span: -1 } }))
+})
+
 test('invalid timing or coordinates never produce a guessed tap', () => {
   for (const patch of [
     { at: startAt - 1 },
