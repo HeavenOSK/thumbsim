@@ -13,6 +13,7 @@ import {
   Focus,
   FolderOpen,
   Hand,
+  Languages,
   Layers,
   Minus,
   MonitorSmartphone,
@@ -30,9 +31,10 @@ import {
   Video,
   X,
 } from 'lucide-react'
+import { isLanguage, language, selectLanguage, t } from './i18n'
 import { type Setup, devices, spans } from './reach'
 import { type View, initial, locate, report, timeline, evaluate } from './scenario'
-import { capture, Workbench, isCapture, save, loadFiles, type Project } from './workbench'
+import { capture, localizeDemo, Workbench, isCapture, save, loadFiles, type Project } from './workbench'
 import { Live } from './live'
 import { record, canRecord } from './record'
 import {
@@ -50,9 +52,9 @@ import './style.css'
 import { CodexDialog } from './codex'
 
 const views = [
-  ['orbit', '自由視点', Box],
-  ['pov', '本人視点', Eye],
-  ['back', '背面', Smartphone],
+  ['orbit', '自由視点', 'Orbit', Box],
+  ['pov', '本人視点', 'First person', Eye],
+  ['back', '背面', 'Back', Smartphone],
 ] as const
 const seconds = (ms: number) =>
   Math.floor(ms / 60000) +
@@ -64,6 +66,7 @@ const digits = (n: number) => String(n).padStart(2, '0')
 type Dialog = 'live' | 'edit' | 'import' | 'export' | 'compare' | 'about' | 'codex' | null
 
 function App() {
+  const [lang, setLang] = useState(language)
   const canvas = useRef<HTMLCanvasElement>(null)
   const wb = useRef<Workbench>(null)
   const [occlusion, setOcclusion] = useState<number>()
@@ -82,6 +85,19 @@ function App() {
   const [editIndex, edit] = useState(0)
   const list = useRef<HTMLDivElement>(null)
   const s = project?.scenario
+  function switchLanguage(value: string) {
+    if (!isLanguage(value) || value === lang) return
+    selectLanguage(value)
+    updateDocumentLanguage()
+    setLang(value)
+    notify('')
+    // Keep playback, the active camera and all user-authored content intact.
+    if (wb.current && project) {
+      const updated = localizeDemo(project)
+      wb.current.project = updated
+      setProject(updated)
+    }
+  }
   const { duration, starts } = s ? timeline(s) : { duration: 0, starts: [] }
   const index = s ? locate(s, ms).index : 0
   const rows = s ? evaluate(s, setup) : []
@@ -124,7 +140,12 @@ function App() {
         .catch((e) => setFatal(e.message))
       return () => instance.stage.destroy()
     } catch {
-      setFatal('3D表示を開始できません。WebGL 2 が有効なブラウザで開いてください。')
+      setFatal(
+        t(
+          '3D表示を開始できません。WebGL 2 が有効なブラウザで開いてください。',
+          'Could not start the 3D view. Open Thumbsim in a browser with WebGL 2 enabled.',
+        ),
+      )
     }
   }, [])
   useEffect(() => {
@@ -220,7 +241,12 @@ function App() {
   async function startRecording() {
     if (!canvas.current || !wb.current) return
     if (!canRecord()) {
-      notify('この端末で録画できません。Chrome または CLI をお試しください。')
+      notify(
+        t(
+          'この端末で録画できません。Chrome または CLI をお試しください。',
+          'Recording is unavailable on this device. Try Chrome or the CLI.',
+        ),
+      )
       return
     }
     play(false)
@@ -232,7 +258,7 @@ function App() {
       sim.stage.clean(true)
       const clip = await record(canvas.current, duration, seek, abort.signal)
       save('thumbsim-' + setup.device + '-' + view + '.' + clip.ext, clip.blob)
-      notify('録画を保存しました。')
+      notify(t('録画を保存しました。', 'Recording saved.'))
     } catch (e) {
       if (!abort.signal.aborted) message(e)
     } finally {
@@ -262,41 +288,79 @@ function App() {
           <span className="mark">
             <Fingerprint size={23} strokeWidth={2.1} />
           </span>
-          Thumbsim
+          <span className="wordmark">Thumbsim</span>
         </div>
         <div className="divider" />
-        <button className="project" disabled={!s} onClick={() => open('edit')} title="シナリオを編集">
+        <button
+          className="project"
+          disabled={!s}
+          onClick={() => open('edit')}
+          title={t('シナリオを編集', 'Edit scenario')}
+        >
           <span>{s?.title}</span>
           <PencilLine />
         </button>
         <div className="spacer" />
+        <label className="language-picker" title={t('言語', 'Language')}>
+          <Languages aria-hidden="true" />
+          <span aria-hidden="true">{t('日本語', 'English')}</span>
+          <ChevronDown aria-hidden="true" />
+          <select
+            aria-label={t('言語', 'Language')}
+            value={lang}
+            onChange={(event) => switchLanguage(event.target.value)}
+          >
+            <option value="ja" lang="ja">
+              日本語
+            </option>
+            <option value="en" lang="en">
+              English
+            </option>
+          </select>
+        </label>
         {location.protocol !== 'file:' && (
-          <button className="minor live-open" title="iOS ライブ" disabled={!s} onClick={() => open('live')}>
+          <button
+            className="minor live-open"
+            title={t('iOS ライブ', 'Live iOS')}
+            disabled={!s}
+            onClick={() => open('live')}
+          >
             <MonitorSmartphone />
-            <span>iOS ライブ</span>
+            <span>{t('iOS ライブ', 'Live iOS')}</span>
           </button>
         )}
-        <button className="minor" title="読み込む" onClick={() => open('import')}>
+        <button className="minor" title={t('読み込む', 'Import')} onClick={() => open('import')}>
           <FolderOpen />
-          <span>読み込む</span>
+          <span>{t('読み込む', 'Import')}</span>
         </button>
-        <button className="minor" title="書き出し" onClick={() => open('export')}>
+        <button className="minor" title={t('書き出し', 'Export')} onClick={() => open('export')}>
           <ArrowDownToLine />
-          <span>書き出し</span>
+          <span>{t('書き出し', 'Export')}</span>
         </button>
-        <button className="primary" onClick={startRecording}>
+        <button
+          className="primary"
+          title={t('録画', 'Record')}
+          onClick={startRecording}
+          disabled={!s || busy}
+        >
           <Video />
-          録画
+          <span>{t('録画', 'Record')}</span>
         </button>
       </header>
       <main inert={dialog === 'live'}>
         <section className="stage">
-          <canvas ref={canvas} aria-label="3D端末と手。ドラッグで回転、スクロールで拡大縮小" />
+          <canvas
+            ref={canvas}
+            aria-label={t(
+              '3D端末と手。ドラッグで回転、スクロールで拡大縮小',
+              '3D phone and hand. Drag to rotate and scroll to zoom.',
+            )}
+          />
           {s && (
             <>
               <div className="scene-tools">
                 <div className="views">
-                  {views.map(([v, name, Icon]) => (
+                  {views.map(([v, ja, en, Icon]) => (
                     <button
                       key={v}
                       onClick={() => camera(v)}
@@ -304,13 +368,13 @@ function App() {
                       className={view === v ? 'active' : ''}
                     >
                       <Icon />
-                      {name}
+                      {t(ja, en)}
                     </button>
                   ))}
                 </div>
                 <button className={'layer ' + (heat ? 'active' : '')} onClick={overlay} aria-pressed={heat}>
                   <Layers />
-                  到達域
+                  {t('到達域', 'Reach')}
                   <span className="switch" />
                 </button>
               </div>
@@ -320,13 +384,13 @@ function App() {
                 </div>
               )}
               <div className="zoom">
-                <button className="icon" title="拡大" onClick={() => zoom(1.15)}>
+                <button className="icon" title={t('拡大', 'Zoom in')} onClick={() => zoom(1.15)}>
                   <Plus />
                 </button>
-                <button className="icon" title="縮小" onClick={() => zoom(1 / 1.15)}>
+                <button className="icon" title={t('縮小', 'Zoom out')} onClick={() => zoom(1 / 1.15)}>
                   <Minus />
                 </button>
-                <button className="icon" title="視点をリセット" onClick={() => zoom(0)}>
+                <button className="icon" title={t('視点をリセット', 'Reset camera')} onClick={() => zoom(0)}>
                   <Focus />
                 </button>
               </div>
@@ -337,16 +401,19 @@ function App() {
                 </div>
                 <strong title={active.label}>{active.label}</strong>
                 <div className="margin">
-                  <span>到達余裕</span>
+                  <span>{t('到達余裕', 'Reach margin')}</span>
                   <b>{marginText(active.margin)}</b>
-                  <button title="判定の見方" onClick={() => open('about')}>
+                  <button title={t('判定の見方', 'How to read the results')} onClick={() => open('about')}>
                     <CircleHelp />
                   </button>
                 </div>
                 {view === 'pov' && occlusion !== undefined && (
                   <div className="margin visibility">
-                    <span>親指の遮蔽</span>
-                    <b>約 {occlusion}%</b>
+                    <span>{t('親指の遮蔽', 'Thumb coverage')}</span>
+                    <b>
+                      {t('約 ', '≈ ')}
+                      {occlusion}%
+                    </b>
                   </div>
                 )}
               </div>
@@ -357,18 +424,22 @@ function App() {
           <section className="transport">
             <div className="transport-buttons">
               <button
-                title="前の操作"
+                title={t('前の操作', 'Previous action')}
                 className="icon"
                 disabled={index === 0 && ms === 0}
                 onClick={() => jump(Math.max(0, index - 1))}
               >
                 <SkipBack />
               </button>
-              <button title={playing ? '一時停止' : '再生'} className="play" onClick={toggle}>
+              <button
+                title={playing ? t('一時停止', 'Pause') : t('再生', 'Play')}
+                className="play"
+                onClick={toggle}
+              >
                 {playing ? <Pause /> : <Play />}
               </button>
               <button
-                title="次の操作"
+                title={t('次の操作', 'Next action')}
                 className="icon"
                 disabled={index === s.steps.length - 1}
                 onClick={() => jump(index + 1)}
@@ -392,7 +463,7 @@ function App() {
                 max={duration}
                 step="any"
                 value={ms}
-                aria-label="再生位置"
+                aria-label={t('再生位置', 'Playback position')}
                 onChange={(e) => {
                   play(false)
                   seek(+e.target.value)
@@ -400,7 +471,11 @@ function App() {
               />
             </div>
             <div className="rate">
-              <select aria-label="再生速度" value={rate} onChange={(e) => speed(+e.target.value)}>
+              <select
+                aria-label={t('再生速度', 'Playback speed')}
+                value={rate}
+                onChange={(e) => speed(+e.target.value)}
+              >
                 {[0.25, 0.5, 1, 1.5, 2].map((v) => (
                   <option key={v} value={v}>
                     {v}×
@@ -418,13 +493,17 @@ function App() {
             <div className="row section-head">
               <h2>
                 <Settings2 />
-                シミュレーション設定
+                {t('シミュレーション設定', 'Simulation settings')}
               </h2>
-              <button className="icon subtle" title="設定を初期化" onClick={() => change(initial)}>
+              <button
+                className="icon subtle"
+                title={t('設定を初期化', 'Reset settings')}
+                onClick={() => change(initial)}
+              >
                 <RotateIcon />
               </button>
             </div>
-            <label className="field">端末</label>
+            <label className="field">{t('端末', 'Device')}</label>
             <div className="device">
               <Smartphone />
               <span className="device-name">{current.name}</span>
@@ -433,7 +512,7 @@ function App() {
               </span>
               <ChevronDown />
               <select
-                aria-label="端末"
+                aria-label={t('端末', 'Device')}
                 value={setup.device}
                 onChange={(e) => change({ device: e.target.value as Setup['device'] })}
               >
@@ -444,7 +523,7 @@ function App() {
                 ))}
               </select>
             </div>
-            <div className="row field">持ち手</div>
+            <div className="row field">{t('持ち手', 'Hand')}</div>
             <div className="segments">
               {(['left', 'right'] as const).map((v) => (
                 <button
@@ -454,14 +533,14 @@ function App() {
                   className={setup.side === v ? 'selected' : ''}
                 >
                   <Hand style={{ transform: v === 'left' ? 'scaleX(-1)' : '' }} />
-                  {v === 'left' ? '左手' : '右手'}
+                  {v === 'left' ? t('左手', 'Left hand') : t('右手', 'Right hand')}
                 </button>
               ))}
             </div>
             <div className="row field">
               <span>
-                手のサイズ
-                <button title="手のサイズについて" onClick={() => open('about')}>
+                {t('手のサイズ', 'Hand span')}
+                <button title={t('手のサイズについて', 'About hand span')} onClick={() => open('about')}>
                   <CircleHelp />
                 </button>
               </span>
@@ -480,7 +559,8 @@ function App() {
               ))}
             </div>
             <label className="row field" htmlFor="grip">
-              握り位置<span className="value">{setup.grip} mm</span>
+              {t('握り位置', 'Grip height')}
+              <span className="value">{setup.grip} mm</span>
             </label>
             <input
               type="range"
@@ -497,30 +577,31 @@ function App() {
               }}
             />
             <div className="row extremes">
-              <span>低い</span>
-              <span>高い</span>
+              <span>{t('低い', 'Low')}</span>
+              <span>{t('高い', 'High')}</span>
             </div>
           </section>
           <div className="section-head steps-head row">
             <h2>
               <Activity />
-              操作シナリオ<span className="count">{s.steps.length}</span>
+              {t('操作シナリオ', 'Scenario')}
+              <span className="count">{s.steps.length}</span>
             </h2>
             <div className="scenario-actions">
               <button className="codex-add" onClick={() => open('codex')}>
                 <Sparkles />
-                Codex で追加
+                {t('Codex で追加', 'Add with Codex')}
               </button>
               <button className="edit" onClick={() => open('edit')}>
                 <PencilLine />
-                編集
+                {t('編集', 'Edit')}
               </button>
             </div>
           </div>
           {!!project.otherScenarios?.length && (
             <div className="scenario-switch select-line">
               <select
-                aria-label="シナリオを切り替え"
+                aria-label={t('シナリオを切り替え', 'Switch scenario')}
                 value="current"
                 onChange={(e) => {
                   const others = [...project.otherScenarios!]
@@ -557,7 +638,7 @@ function App() {
           <div className="bottom">
             <button className="compare" onClick={() => open('compare')}>
               <ChartNoAxesColumn />
-              30条件を比較する
+              {t('30条件を比較する', 'Compare 30 setups')}
               <ChevronRight />
             </button>
           </div>
@@ -585,20 +666,20 @@ function App() {
       {notice && (
         <div className="notice" role="status">
           {notice}
-          <button onClick={() => notify('')}>
+          <button aria-label={t('閉じる', 'Dismiss')} onClick={() => notify('')}>
             <X />
           </button>
         </div>
       )}
-      {(!s || busy || fatal) && <div className="cover">{fatal || '読み込み中…'}</div>}
+      {(!s || busy || fatal) && <div className="cover">{fatal || t('読み込み中…', 'Loading…')}</div>}
       {recording && (
         <div className="cover recorder">
           <div>
             <span />
-            録画中　{seconds(ms)} / {seconds(duration)}
+            {t('録画中', 'Recording')} {seconds(ms)} / {seconds(duration)}
             <button className="minor" onClick={() => recording.abort()}>
               <Square />
-              中止
+              {t('中止', 'Cancel')}
             </button>
           </div>
         </div>
@@ -607,6 +688,12 @@ function App() {
   )
 }
 
+function updateDocumentLanguage() {
+  document.documentElement.lang = language()
+  document.title = t('Thumbsim — 片手操作シミュレーター', 'Thumbsim — One-handed UI simulator')
+}
+
+updateDocumentLanguage()
 const root = document.getElementById('root')!
 if (isCapture) {
   const el = document.createElement('canvas')

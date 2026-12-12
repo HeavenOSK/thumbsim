@@ -1,9 +1,11 @@
+import { language, t } from './i18n'
 import { createStage } from './scene'
 import {
   frame,
   initial,
   parseScenario,
   demo,
+  createDemo,
   report,
   timeline,
   type Scenario,
@@ -14,39 +16,53 @@ import { decodeImages, demoImages } from './player'
 import { devices, type Setup } from './reach'
 
 export type Project = { scenario: Scenario; images: Images; options?: Options; otherScenarios?: Scenario[] }
+const demos = { ja: demo, en: createDemo('en') }
 export function sample(): Project {
-  return { scenario: demo, images: demoImages() }
+  return { scenario: demos[language()], images: demoImages() }
+}
+
+// Only the untouched built-in scenarios have these identities. Imported,
+// edited, and generated labels are project data, even when the text matches.
+export function localizeDemo(project: Project): Project {
+  const localize = (s: Scenario) => (s === demos.ja || s === demos.en ? demos[language()] : s)
+  return {
+    ...project,
+    scenario: localize(project.scenario),
+    otherScenarios: project.otherScenarios?.map(localize),
+  }
 }
 export function readImage(file: File): Promise<[string, string]> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve([file.name, String(reader.result)])
-    reader.onerror = () => reject(new Error('ファイルを読み込めません。'))
+    reader.onerror = () => reject(new Error(t('ファイルを読み込めません。', 'Could not read the file.')))
     reader.readAsDataURL(file)
   })
 }
 
 export async function loadFiles(files: File[]): Promise<Project> {
-  if (!files.length) throw Error('画像かプロジェクトを選んでください。')
+  if (!files.length) throw Error(t('画像かプロジェクトを選んでください。', 'Choose an image or a project.'))
   const json = files.filter((f) => /\.json$/i.test(f.name))
-  if (json.length > 1) throw Error('JSON は1つだけ指定してください。')
+  if (json.length > 1) throw Error(t('JSON は1つだけ指定してください。', 'Select only one JSON file.'))
   const pictures = files
     .filter((f) => /\.(png|jpe?g|webp)$/i.test(f.name))
-    .sort((a, b) => a.name.localeCompare(b.name, 'ja', { numeric: true }))
-  if (pictures.length + json.length !== files.length) throw Error('PNG、JPEG、WebP、JSON を選んでください。')
+    .sort((a, b) => a.name.localeCompare(b.name, language(), { numeric: true }))
+  if (pictures.length + json.length !== files.length)
+    throw Error(t('PNG、JPEG、WebP、JSON を選んでください。', 'Choose PNG, JPEG, WebP, or JSON files.'))
   const images = Object.fromEntries(await Promise.all(pictures.map(readImage)))
-  if (Object.keys(images).length !== pictures.length) throw Error('画像のファイル名が重複しています。')
+  if (Object.keys(images).length !== pictures.length)
+    throw Error(t('画像のファイル名が重複しています。', 'Give each image a unique filename.'))
   if (json.length) {
     let raw
     try {
       raw = JSON.parse(await json[0].text())
     } catch {
-      throw Error('JSONを解析できません。')
+      throw Error(t('JSONを解析できません。', 'Could not parse the JSON file.'))
     }
     const source: Images = { ...raw?.images, ...images }
     const otherScenarios = raw?.otherScenarios
     if (otherScenarios !== undefined && !Array.isArray(otherScenarios))
-      throw Error('シナリオ一覧を読み込めません。')
+      throw Error(t('シナリオ一覧を読み込めません。', 'Could not load the list of scenarios.'))
     return {
       scenario: parseScenario(raw?.scenario ?? raw, source),
       images: source,
@@ -61,7 +77,7 @@ export async function loadFiles(files: File[]): Promise<Project> {
       title,
       steps: pictures.map((f, i) => ({
         screen: f.name,
-        label: 'タップ ' + (i + 1),
+        label: t('タップ ', 'Tap ') + (i + 1),
         action: 'tap',
         x: 0.5,
         y: 0.5,
@@ -105,7 +121,7 @@ export class Workbench {
       !(grip >= 50 && grip <= 105) ||
       !['pov', 'orbit', 'back'].includes(view)
     )
-      throw Error('設定値が範囲外です。')
+      throw Error(t('設定値が範囲外です。', 'Check the device, hand, grip, and camera settings.'))
     this.imgs = imgs
     this.view = view
     this.setup = { device, side, span, grip }

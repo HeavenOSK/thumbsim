@@ -1,3 +1,5 @@
+import { t as translate } from './i18n.ts'
+
 // Coordinates run from the top left to the bottom right of the active display.
 export type Point = { x: number; y: number }
 export type Setup = {
@@ -121,7 +123,10 @@ export function assess(setup: Setup, target: Point): Assessment {
 
 export function assessPath(setup: Setup, path: Point[]): Assessment & { target: Point } {
   const first = path[0]
-  if (!first) throw new RangeError('An interaction needs at least one point.')
+  if (!first)
+    throw new RangeError(
+      translate('操作には少なくとも1点が必要です。', 'An interaction needs at least one point.'),
+    )
   // Both reach regions are convex. For a polyline, the worst margin is at
   // one of its vertices, including intermediate waypoints of a drag.
   let worst = { ...assess(setup, first), target: first }

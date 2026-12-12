@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { cover } from './cover'
 import { demo, type Images } from './scenario'
 const art: HTMLCanvasElement[] = []
@@ -112,13 +113,13 @@ export async function decodeImages(images: Images) {
     await Promise.all(
       Object.entries(images).map(async ([k, url]) => {
         if (!/^data:image\/(png|jpeg|webp);base64,/i.test(url))
-          throw new Error('PNG、JPEG、WebP を選択してください。')
+          throw new Error(t('PNG、JPEG、WebP を選択してください。', 'Choose a PNG, JPEG, or WebP image.'))
         const img = new Image()
         img.src = url
         try {
           await img.decode()
         } catch {
-          throw new Error('画像を開けません。' + k)
+          throw new Error(t('画像を開けません。', 'Could not open image. ') + k)
         }
         return [k, img] as const
       }),

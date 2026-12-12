@@ -14,7 +14,7 @@ const getBrowser = () =>
 test('offline editor, playback, matrix, saved project and WebGL video', { timeout: 60000 }, async (t) => {
   const b = await getBrowser()
   t.after(() => b.close())
-  const p = await b.newPage({ viewport: { width: 1180, height: 768 } })
+  const p = await b.newPage({ locale: 'ja-JP', viewport: { width: 1180, height: 768 } })
   p.setDefaultTimeout(9000)
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
@@ -145,3 +145,79 @@ test('POV video frames show a changed screen only when the gesture is reachable'
   })
   assert.ok(result[0] > 150 && result[1] < -150 && result[2] > 150 && result[3] > 150, String(result))
 })
+
+test(
+  'switching languages keeps the current work, localizes demo controls, and saves the preference',
+  { timeout: 60000 },
+  async (t) => {
+    const b = await getBrowser()
+    t.after(() => b.close())
+    const p = await b.newPage({ locale: 'en-GB', viewport: { width: 1180, height: 800 } })
+    p.setDefaultTimeout(10000)
+    const errors = []
+    p.on('pageerror', (error) => errors.push(error.message))
+    const picker = p.locator('.language-picker select')
+    const button = (name) => p.getByRole('button', { name, exact: true })
+    const lang = () => p.locator('html').getAttribute('lang')
+    const title = () => p.locator('.project span').textContent()
+    const ready = () => p.locator('.step.current').waitFor()
+    await p.goto(offline)
+    await ready()
+    assert.equal(await lang(), 'en')
+    assert.equal(await title(), 'Music player')
+    assert.equal(await p.getByLabel('Language', { exact: true }).inputValue(), 'en')
+    assert.deepEqual(await picker.locator('option').allTextContents(), ['日本語', 'English'])
+    await button('First person').click()
+    await button('Left hand').click()
+    await p.locator('.step').nth(2).click()
+    const time = await p.getByLabel('Playback position').inputValue()
+    assert.equal(await p.locator('.step.current .step-name').innerText(), 'Seek backward')
+    await picker.selectOption('ja')
+    assert.equal(await lang(), 'ja')
+    assert.match(await p.title(), /片手操作/)
+    assert.equal(await title(), '音楽プレーヤー')
+    assert.equal(await p.getByLabel('再生位置').inputValue(), time)
+    assert.equal(await p.locator('.step.current .step-name').innerText(), '再生位置を戻す')
+    assert.equal(await button('本人視点').getAttribute('aria-pressed'), 'true')
+    assert.equal(await button('左手').getAttribute('aria-pressed'), 'true')
+    await p.reload()
+    await ready()
+    assert.equal(await picker.inputValue(), 'ja')
+    await p.locator('.edit').click()
+    await p.getByLabel('シナリオ名').fill('私のプロジェクト')
+    await p.getByLabel('操作名', { exact: true }).fill('Tap here · 次へ')
+    await button('適用する').click()
+    await p.locator('dialog').waitFor({ state: 'detached' })
+    await picker.selectOption('en')
+    assert.equal(await title(), '私のプロジェクト')
+    assert.equal(await p.locator('.step.current .step-name').innerText(), 'Tap here · 次へ')
+    await button('Export').click()
+    const download = p.waitForEvent('download')
+    await p.locator('.option').last().click()
+    const data = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+    assert.equal(data.title, '私のプロジェクト')
+    assert.equal(data.steps[0].label, 'Tap here · 次へ')
+    assert.match(data.notes, /Fixed-grip/)
+    for (const width of [320, 390, 801]) {
+      await p.setViewportSize({ width, height: 800 })
+      await button('Compare 30 setups').click()
+      assert.equal(await p.locator('.matrix button').count(), 30)
+      assert.ok(
+        await p.evaluate(() =>
+          ['html', 'header', '.scene-tools', 'dialog'].every((selector) => {
+            const el = document.querySelector(selector)
+            return el.scrollWidth <= el.clientWidth + 1
+          }),
+        ),
+      )
+      await button('Close').click()
+    }
+    await p.goto(offline + '?lang=ja')
+    await ready()
+    assert.equal(await lang(), 'ja')
+    await p.goto(offline + '?lang=de')
+    await ready()
+    assert.equal(await lang(), 'en')
+    assert.deepEqual(errors, [])
+  },
+)

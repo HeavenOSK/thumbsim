@@ -13,12 +13,7 @@ export function preferredLanguage(locales: readonly string[]): Language {
   return 'en'
 }
 
-function initialLanguage(): Language {
-  // Scenario validation also runs in Node, independently of the browser.
-  if (typeof window === 'undefined') {
-    const env = process.env
-    return preferredLanguage([env.THUMBSIM_LANG || env.LC_ALL || env.LC_MESSAGES || env.LANG || 'en'])
-  }
+function browserLanguage(): Language {
   const requested = new URLSearchParams(location.search).get('lang')
   if (isLanguage(requested)) return requested
   try {
@@ -30,14 +25,23 @@ function initialLanguage(): Language {
   return preferredLanguage(navigator.languages?.length ? navigator.languages : [navigator.language])
 }
 
-let current = initialLanguage()
+let current = typeof window === 'undefined' ? undefined : browserLanguage()
 
 export function language(): Language {
-  return current
+  if (current) return current
+  // CLI options are parsed after the shared validation modules are imported.
+  const env = process.env
+  return preferredLanguage([
+    env.THUMBSIM_LANG ||
+      env.LC_ALL ||
+      env.LC_MESSAGES ||
+      env.LANG ||
+      Intl.DateTimeFormat().resolvedOptions().locale,
+  ])
 }
 
 export function t(ja: string, en: string): string {
-  return current === 'ja' ? ja : en
+  return language() === 'ja' ? ja : en
 }
 
 export function selectLanguage(next: Language) {
@@ -47,9 +51,13 @@ export function selectLanguage(next: Language) {
   } catch {
     // Switching still works for the lifetime of this document.
   }
-  if (location.protocol !== 'file:' && new URLSearchParams(location.search).has('lang')) {
+  if (new URLSearchParams(location.search).has('lang')) {
     const url = new URL(location.href)
     url.searchParams.set('lang', next)
-    history.replaceState(history.state, '', url)
+    try {
+      history.replaceState(history.state, '', url)
+    } catch {
+      // Some browsers restrict URL changes on local files.
+    }
   }
 }

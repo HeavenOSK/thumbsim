@@ -1,3 +1,4 @@
+import { t, type Language } from './i18n.ts'
 import { assess, assessPath, devices, spans, type Setup, type Point } from './reach.ts'
 
 // Frame times and finger contact share the same step-relative clock.
@@ -20,25 +21,47 @@ export type Scenario = { version: 1; title: string; steps: Step[] }
 export type Images = Record<string, string>
 export type View = 'pov' | 'orbit' | 'back'
 export const initial: Setup = { device: 'standard', side: 'right', span: 190, grip: 75 }
-export const demo: Scenario = {
-  version: 1,
-  title: '音楽プレーヤー',
-  steps: [
-    { label: '曲を再生する', screen: 'player.png', action: 'tap', x: 0.5, y: 0.799 },
-    { label: 'お気に入りに追加', screen: 'playing.png', action: 'tap', x: 0.882, y: 0.604 },
-    {
-      label: '再生位置を戻す',
-      screen: 'favorite.png',
-      action: 'drag',
-      x: 0.65,
-      y: 0.686,
-      endX: 0.13,
-      endY: 0.686,
-    },
-    { label: '次の曲に進む', screen: 'seek.png', action: 'tap', x: 0.745, y: 0.799 },
-    { label: 'プレーヤーを閉じる', screen: 'next.png', action: 'tap', x: 0.1, y: 0.104 },
-  ],
+export function createDemo(lang: Language): Scenario {
+  const text = (ja: string, en: string) => (lang === 'ja' ? ja : en)
+  return {
+    version: 1,
+    title: text('音楽プレーヤー', 'Music player'),
+    steps: [
+      { label: text('曲を再生する', 'Play track'), screen: 'player.png', action: 'tap', x: 0.5, y: 0.799 },
+      {
+        label: text('お気に入りに追加', 'Add to favorites'),
+        screen: 'playing.png',
+        action: 'tap',
+        x: 0.882,
+        y: 0.604,
+      },
+      {
+        label: text('再生位置を戻す', 'Seek backward'),
+        screen: 'favorite.png',
+        action: 'drag',
+        x: 0.65,
+        y: 0.686,
+        endX: 0.13,
+        endY: 0.686,
+      },
+      {
+        label: text('次の曲に進む', 'Skip to next track'),
+        screen: 'seek.png',
+        action: 'tap',
+        x: 0.745,
+        y: 0.799,
+      },
+      {
+        label: text('プレーヤーを閉じる', 'Close player'),
+        screen: 'next.png',
+        action: 'tap',
+        x: 0.1,
+        y: 0.104,
+      },
+    ],
+  }
 }
+export const demo = createDemo('ja')
 
 function point(v: unknown) {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1
@@ -46,7 +69,12 @@ function point(v: unknown) {
 function parseRecording(step: Step, i: number, images: Images): Recording | undefined {
   const r = step.recording
   if (r === undefined) return
-  const error = new Error(`操作 ${i + 1} の録画時刻または画像を確認してください。`)
+  const error = new Error(
+    t(
+      `操作 ${i + 1} の録画時刻または画像を確認してください。`,
+      `Check recording times and images for action ${i + 1}.`,
+    ),
+  )
   if (!r || step.action !== 'tap' || step.afterScreen !== undefined) throw error
   const { durationMs, contactMs, releaseMs, frames } = r
   if (
@@ -82,12 +110,19 @@ export function parseScenario(input: unknown, images: Images): Scenario {
     raw.steps.length < 1 ||
     raw.steps.length > 100
   )
-    throw new Error('version: 1、title、steps（1〜100件）が必要です。')
+    throw new Error(
+      t(
+        'version: 1、title、steps（1〜100件）が必要です。',
+        'A scenario needs version 1, a title, and 1–100 steps.',
+      ),
+    )
   const steps = raw.steps.map((s, i): Step => {
     const names = s?.afterScreen === undefined ? [s?.screen] : [s.screen, s.afterScreen]
     for (const name of names) {
       if (typeof name !== 'string' || !name.trim() || !Object.hasOwn(images, name))
-        throw new Error('操作 ' + (i + 1) + ' の画像が見つかりません。' + (name ?? ''))
+        throw new Error(
+          t(`操作 ${i + 1} の画像が見つかりません。`, `Missing image for action ${i + 1}. `) + (name ?? ''),
+        )
     }
     if (
       typeof s.label !== 'string' ||
@@ -97,7 +132,12 @@ export function parseScenario(input: unknown, images: Images): Scenario {
       !point(s.y) ||
       (s.action === 'drag' && (!point(s.endX) || !point(s.endY)))
     )
-      throw new Error('操作 ' + (i + 1) + ' の内容または座標（0〜1）を確認してください。')
+      throw new Error(
+        t(
+          `操作 ${i + 1} の内容または座標（0〜1）を確認してください。`,
+          `Check the details and coordinates (0–1) for action ${i + 1}.`,
+        ),
+      )
     const recording = parseRecording(s, i, images)
     return {
       label: s.label,
@@ -209,8 +249,10 @@ export function report(s: Scenario, setup: Setup) {
     steps,
     travel: plannedTravel(steps, setup.device),
     matrix: matrix(s, setup.grip),
-    notes:
+    notes: t(
+      '握りを固定した推定値です（mm）。余裕が負なら範囲外です。16 mm は仮の目安です。各操作の到達は個別に判定します。画面上の予定距離は範囲外の位置も含み、連続して届く区間は最初の範囲外操作の直前までです。実測値ではありません。',
       'Fixed-grip model, mm. Negative margin = outside. 16 mm easy inset is heuristic. Each step is tested independently. Travel uses planned 2D screen paths, including unreachable targets. The reachable prefix stops before the first unreachable step. Not user study results.',
+    ),
   }
 }
 // Hold the observed result for a second after the thumb returns to rest.

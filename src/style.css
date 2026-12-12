@@ -176,6 +176,39 @@ header {
 .spacer {
   flex: 1;
 }
+.language-picker {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 9px;
+  border-radius: 9px;
+  color: #50586a;
+  font-size: 12px;
+  font-weight: 550;
+}
+.language-picker:hover {
+  color: var(--accent-strong);
+  background: var(--ice);
+}
+.language-picker:focus-within {
+  outline: 3px solid #9788ff88;
+  outline-offset: 2px;
+}
+.language-picker svg:last-of-type {
+  width: 13px;
+  color: var(--dim);
+}
+.language-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
 .minor,
 .primary,
 .compare {
@@ -777,10 +810,13 @@ dialog::backdrop {
 .dialog-foot {
   border: 0;
   border-top: 1px solid var(--line);
+  gap: 6px;
+  flex-wrap: wrap;
 }
 .dialog-content {
   padding: 21px 23px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 15px;
   line-height: 1.7;
 }
@@ -794,8 +830,9 @@ dialog::backdrop {
   color: var(--accent);
 }
 .about .badge {
-  width: 85px;
+  min-width: 94px;
   justify-content: center;
+  white-space: nowrap;
 }
 .summary strong {
   font-size: 19px;
@@ -838,6 +875,7 @@ dialog::backdrop {
   gap: 13px;
   justify-content: flex-start;
   text-align: left;
+  white-space: normal;
 }
 .option > span {
   display: flex;
@@ -1079,6 +1117,14 @@ dialog select,
   }
 }
 @media (max-width: 1050px) {
+  header .minor,
+  header .primary {
+    padding-inline: 11px;
+  }
+  .language-picker {
+    padding-inline: 7px;
+    gap: 4px;
+  }
   .transport {
     gap: 12px;
     padding: 0 15px;
@@ -1130,6 +1176,9 @@ dialog select,
     flex-shrink: 0;
     padding: 0 13px;
     gap: 6px;
+  }
+  .language-picker span {
+    display: none;
   }
   .brand {
     font-size: 18px;
@@ -1213,11 +1262,10 @@ dialog select,
     font-size: 10px;
   }
 }
-@media (max-width: 620px) {
+@media (max-width: 700px) {
   .project,
   .divider,
-  header .minor span,
-  .layer > svg.lucide {
+  header .minor span {
     display: none;
   }
   header .minor {
@@ -1227,6 +1275,11 @@ dialog select,
   header .primary {
     padding: 0 12px;
     height: 33px;
+  }
+}
+@media (max-width: 620px) {
+  .layer > svg.lucide {
+    display: none;
   }
   .scene-tools .views button {
     padding: 0 6px;
@@ -1294,10 +1347,45 @@ dialog select,
     font-size: 10px;
   }
 }
+@media (max-width: 435px) {
+  header .primary span,
+  .language-picker svg:last-of-type {
+    display: none;
+  }
+  header .primary {
+    padding: 0 9px;
+  }
+  .language-picker {
+    width: 33px;
+    height: 33px;
+  }
+  .dialog-foot .minor,
+  .dialog-foot .primary {
+    padding-inline: 10px;
+  }
+  .readout .margin {
+    gap: 4px;
+  }
+  .margin b {
+    white-space: nowrap;
+    font-size: 11px;
+  }
+}
 @media (max-width: 365px) {
   .views svg.lucide,
-  .readout .step-num {
+  .readout .step-num,
+  .wordmark {
     display: none;
+  }
+  .readout {
+    max-width: 165px;
+  }
+  .steps-head h2,
+  .scenario-actions {
+    gap: 5px;
+  }
+  .legend {
+    gap: 8px;
   }
   .readout .margin {
     font-size: 10px;
