@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import test from 'node:test'
 import { promisify } from 'node:util'
-import { samples } from '../skills/thumbsim/scripts/evidence.mjs'
+import { evidence, samples } from '../skills/thumbsim/scripts/evidence.mjs'
 import { fingerprint } from '../cli/record.mjs'
 
 const exec = promisify(execFile)
@@ -46,6 +46,35 @@ test('select actual contact and the last displayed sample of each step including
     { before: 77, target: 101, end: 124 },
   ])
   assert.equal(samples({ steps: [{ recording: { ...recording, releaseMs: 620 } }] }, 20)[0].target, null)
+})
+
+test('timeline sheets carry times across pages and exclude the artificial final hold', async (t) => {
+  const dir = await workspace(t)
+  const steps = [{ action: 'drag' }, { action: 'tap' }]
+  const input = join(dir, 'scenario.json')
+  await writeFile(input, JSON.stringify({ steps }))
+  await writeFile(
+    join(dir, 'report.json'),
+    JSON.stringify({ steps: steps.map(() => ({ margin: 1 })), matrix: [] }),
+  )
+  await exec('ffmpeg', [
+    '-v',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=blue:size=90x120:rate=20:duration=4.4',
+    join(dir, 'recording.mp4'),
+  ])
+  await evidence(input, dir, 20)
+  const data = JSON.parse(await readFile(join(dir, 'evidence.json')))
+  assert.deepEqual(data.timeline.sheets, [
+    { file: 'timeline-001.jpg', firstMs: 0, count: 16 },
+    { file: 'timeline-002.jpg', firstMs: 4000, count: 1 },
+  ])
+  for (const { file } of data.timeline.sheets) {
+    assert.equal((await readFile(join(dir, file))).readUInt16BE(0), 0xffd8)
+  }
 })
 
 test('fingerprint compares a distinctive fixed crop, ignoring unrelated updates', async (t) => {
@@ -115,7 +144,7 @@ test(
             screen: 'start.png',
             x: 0.9,
             y: 0.79,
-            label: 'Delete',
+            label: 'Favorite',
             recording: {
               durationMs: 850,
               contactMs: 301,
@@ -143,6 +172,15 @@ test(
     await render()
     const file = (name) => readFile(join(dir, 'result', name))
     const data = JSON.parse(await file('evidence.json'))
+    assert.deepEqual(data.timeline, {
+      columns: 4,
+      intervalMs: 250,
+      sheets: [{ file: 'timeline-001.jpg', firstMs: 0, count: 4 }],
+    })
+    assert.equal((await file('timeline-001.jpg')).readUInt16BE(0), 0xffd8)
+    const { travel } = JSON.parse(await file('report.json'))
+    assert.equal(travel.plannedMm, 0)
+    assert.equal(travel.firstUnreachableStep, 1)
     assert.equal(data.conditions, 30)
     assert.equal(data.steps[0].blockedByStep, 1)
     assert.equal(data.steps[0].targetMs, 350)

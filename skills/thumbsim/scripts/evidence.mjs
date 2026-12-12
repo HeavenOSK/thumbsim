@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readFile, writeFile } from 'node:fs/promises'
+import { access, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { lengthOf, timeline } from '../../../src/scenario.ts'
 
@@ -26,7 +26,18 @@ export function samples(scenario, fps) {
 export async function evidence(input, dir, fps) {
   const source = JSON.parse(await readFile(input, 'utf8'))
   const report = JSON.parse(await readFile(join(dir, 'report.json'), 'utf8'))
-  const selection = samples(source.scenario ?? source, fps)
+  const scenario = source.scenario ?? source
+  const selection = samples(scenario, fps)
+  // Sample across transitions as well as the tap instants. Skip only the
+  // synthetic hold appended by the encoder after the scenario ends.
+  const stride = Math.max(1, Math.round(fps / 4))
+  const lastFrame = Math.ceil((timeline(scenario).duration * fps) / 1000)
+  const count = Math.floor(lastFrame / stride) + 1
+  const sheets = Array.from({ length: Math.ceil(count / 16) }, (_, i) => ({
+    file: 'timeline-' + String(i + 1).padStart(3, '0') + '.jpg',
+    firstMs: (16000 * i * stride) / fps,
+    count: Math.min(16, count - i * 16),
+  }))
   const indices = [...new Set(selection.flatMap((s) => Object.values(s)).filter((n) => n !== null))].sort(
     (a, b) => a - b,
   )
@@ -41,16 +52,27 @@ export async function evidence(input, dir, fps) {
       '-n',
       '-i',
       'recording.mp4',
-      '-vf',
-      `select='${filter}'`,
+      '-filter_complex',
+      `[0:v]split[points][flow];[points]select='${filter}'[p];` +
+        `[flow]select='not(mod(n,${stride}))*lte(n,${lastFrame})',scale=270:360,tile=4x4:padding=2[t]`,
+      '-map',
+      '[p]',
       '-fps_mode',
       'vfr',
       '-q:v',
       '2',
       'pov-%03d.jpg',
+      '-map',
+      '[t]',
+      '-fps_mode',
+      'passthrough',
+      '-q:v',
+      '3',
+      'timeline-%03d.jpg',
     ],
     { cwd: dir },
   )
+  for (const { file } of sheets) await access(join(dir, file))
   const data = []
   for (const [i, step] of report.steps.entries()) {
     const { before, target, end } = selection[i]
@@ -81,6 +103,7 @@ export async function evidence(input, dir, fps) {
     JSON.stringify(
       {
         setup: report.setup,
+        timeline: { columns: 4, intervalMs: (1000 * stride) / fps, sheets },
         conditions: report.matrix.length,
         complete: report.matrix.filter((row) => row.complete).length,
         steps: data,
